@@ -25,7 +25,7 @@ export default async function CausePage({ params }: { params: Promise<{ slug: st
         <h2>공공 건강정보</h2>
         <SourceLink url={cause.source_url} date={cause.checked_on} />
       </section>}
-      <section className="panel">
+      <section>
         <SectionTitle title="관련 질병" description={`${entries.length}개`} link={urlWith('/search', { cause: slug })} label="검색에서 보기" />
         {entries.length ? <ul className="condition-list">{entries.map((item) => <ConditionRow key={item.slug} item={item} />)}</ul> :
           <Empty title="공개된 관련 질병이 없어요." />}

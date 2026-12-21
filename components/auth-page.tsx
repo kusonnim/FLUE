@@ -10,7 +10,7 @@ const modes = { login: '로그인', signup: '회원가입', forgot: '비밀번�
 export function AuthPage({ mode, query = {} }: { mode: keyof typeof modes; query?: Query }) {
   const next = safeNext(first(query.next));
   return <div className="wrap page"><div className="auth"><PageIntro title={modes[mode]} />
-    <section className="panel padded stack">
+    <section className="padded stack">
       {first(query.notice) === 'expired' && <p role="alert" className="feedback error">링크가 만료되었거나 이미 사용됐어요.</p>}
       {!databaseConfig() ? <p className="feedback">현재 공개 열람 모드예요. 질병 정보와 공개 질병평은 계속 읽을 수 있어요.</p> :
         <ActionForm action={authAction}>

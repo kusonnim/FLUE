@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Badge, ChevronRight, ExternalLink } from 'lucide-react';
+import { Badge, ChevronRight, ExternalLink, ThumbsUp } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { bases, dateLabel, durations, metrics, publicSource, reportReasons, seasons, urlWith, type Review } from '@/lib/model';
 import { Stars } from './stars';
@@ -31,7 +31,7 @@ function Attribution({ review }: { review: Review }) {
 }
 
 function ReviewActions({ review, login }: { review: Review; login: string | null }) {
-  const helpful = <>도움돼요 <b>{review.helpful}</b></>;
+  const helpful = <><ThumbsUp size={14} aria-hidden />도움돼요 <b>{review.helpful}</b></>;
   if (review.mine) {
     return (
       <>

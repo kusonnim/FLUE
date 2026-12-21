@@ -1,6 +1,7 @@
 import { bases, metrics, score, seasons, type Statistics } from '@/lib/model';
+import { ChartStrip } from './chart-strip';
 
-const palette = ['#267d73', '#76aca1', '#be934c', '#7f8ea8', '#c7cccf'];
+const palette = ['#188477', '#72bfb2', '#e4b451', '#8291bf', '#cbd2da'];
 
 function Confirmation({ stats }: { stats: Statistics }) {
   const counts = stats.basis_counts;
@@ -14,7 +15,7 @@ function Confirmation({ stats }: { stats: Statistics }) {
     const before = entries.slice(0, index).reduce((n, row) => n + row.count, 0);
     return `${color} ${100 * before / stats.included}% ${100 * (before + count) / stats.included}%`;
   });
-  return <figure className="confirmation">
+  return <figure className="confirmation" tabIndex={0}>
     <div className="pie" aria-hidden style={{ background: segments.length === 1 ? entries[0].color : `conic-gradient(${segments.join(',')})` }} />
     <figcaption>
       <h3>경험 확인 방식 <span className="meta">본인 보고 · {stats.included}개</span></h3>
@@ -28,7 +29,7 @@ function Confirmation({ stats }: { stats: Statistics }) {
           </li>;
         })}
       </ul>
-      <p className="meta">작성자가 직접 선택한 방식으로, 별도 검증을 거치지 않았어요.</p>
+      <p className="meta">작성자가 선택한 방식이며 별도 검증을 거치지 않았어요.</p>
     </figcaption>
   </figure>;
 }
@@ -36,7 +37,7 @@ function Confirmation({ stats }: { stats: Statistics }) {
 export function Charts({ stats }: { stats: Statistics }) {
   const { duration, symptoms } = stats;
   return <>
-    <div className="chart-grid">
+    <ChartStrip>
       {metrics.map(({ key, label, low, high }) => {
         const data = stats.metrics[key];
         return <figure className="chart" key={key}>
@@ -54,13 +55,16 @@ export function Charts({ stats }: { stats: Statistics }) {
                 <span>{i + 1}</span>
               </div>)}
             </div>
-            <p className="scale">1 {low} · 5 {high}</p>
+            <p className="scale">
+              <span><span className="sr-only">1점 </span>{low}</span>
+              <span><span className="sr-only">5점 </span>{high}</span>
+            </p>
           </> : <p className="no-data">해당하는 응답 없음</p>}
         </figure>;
       })}
-    </div>
-    <p className="chart-caption">각 막대는 응답 비율(0~100%)이에요. ‘해당 없음’은 제외했어요.</p>
-    <Confirmation stats={stats} />
+      <Confirmation stats={stats} />
+    </ChartStrip>
+    <p className="chart-caption">막대는 응답 비율(0~100%)이며 ‘해당 없음’은 제외했어요.</p>
     <details className="extra-stats">
       <summary>회복 기간 · 증상 · 계절 보기</summary>
       <dl>

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ChartColumn, ChevronDown, PenLine } from 'lucide-react';
 import { directory, reviewFeed } from '@/lib/queries';
 import { bases, first, seasons, urlWith, type Query } from '@/lib/model';
 import { Charts } from '@/components/charts';
@@ -31,28 +32,30 @@ export default async function Disease({ params, searchParams }: Props) {
   const { reviews, stats } = await reviewFeed({ slug, ...filters, page });
   const active = [basis, year, season, cause].filter(Boolean).length;
   return <div className="wrap page detail">
-    <header className="detail-title">
-      <div>
-        <div className="detail-name">
-          <h1>{item.name}</h1><Average value={item.averages.overall} />
-          <span className="review-count">질병평 {item.review_count}개</span>
+    <div className="panel disease-info">
+      <header className="detail-title">
+        <div>
+          <div className="detail-name">
+            <h1>{item.name}</h1><Average value={item.averages.overall} />
+            <span className="review-count">질병평 {item.review_count}개</span>
+          </div>
+          {item.causes.length > 0 && <CauseLinks item={item} />}
         </div>
-        {item.causes.length > 0 && <CauseLinks item={item} />}
-      </div>
-      <Link className="button primary" href={`${path}/review/new`}>질병평 작성</Link>
-    </header>
-    <section className="official" aria-labelledby="official-heading">
-      <div className="source-line">
-        <h2 id="official-heading">공공 건강정보</h2>
-        <SourceLink url={item.source_url} date={item.checked_on} reviewed={Boolean(item.overview)} />
-        {!item.source_url && !item.overview && <span>검토된 정보가 아직 없어요.</span>}
-      </div>
-      {(item.overview || item.aliases.length > 0 || item.code) && <details>
-        <summary>상세 정보</summary>
-        <p>{[...item.aliases, item.code && [item.code_system, item.code_version, item.code].join(' ')].filter(Boolean).join(' · ')}</p>
-        {item.overview && <p className="body-text">{item.overview}</p>}
-      </details>}
-    </section>
+        <Link className="button primary" href={`${path}/review/new`}><PenLine size={16} aria-hidden />질병평 작성</Link>
+      </header>
+      <section className="official" aria-labelledby="official-heading">
+        <div className="source-line">
+          <h2 id="official-heading">공공 건강정보</h2>
+          <SourceLink url={item.source_url} date={item.checked_on} reviewed={Boolean(item.overview)} />
+          {!item.source_url && !item.overview && <span>검토된 정보가 아직 없어요.</span>}
+        </div>
+        {(item.overview || item.aliases.length > 0 || item.code) && <details>
+          <summary>상세 정보</summary>
+          <p>{[...item.aliases, item.code && [item.code_system, item.code_version, item.code].join(' ')].filter(Boolean).join(' · ')}</p>
+          {item.overview && <p className="body-text">{item.overview}</p>}
+        </details>}
+      </section>
+    </div>
     <section className="community" id="reviews">
       <div className="section-title">
         <h2>질병평 <span className="total">{stats.included}개</span></h2>
@@ -79,9 +82,9 @@ export default async function Disease({ params, searchParams }: Props) {
           </Filters>
         </div>
       </div>
-      {stats.included ? <details className="statistics" id="statistics">
-        <summary>경험 통계</summary>
-        <p className="meta">공개 질병평 {stats.total}개 중 {stats.included}개 · 개인이 보고한 경험으로 의학적 중증도를 나타내지 않아요.
+      {stats.included ? <details className="panel statistics" id="statistics" open>
+        <summary><ChartColumn size={18} aria-hidden />경험 통계<ChevronDown size={17} aria-hidden /></summary>
+        <p className="meta">공개 질병평 {stats.total}개 중 {stats.included}개 · 개인의 경험이며 의학적 중증도를 나타내지 않아요.
           {stats.included < 5 && ' 응답이 적어 개인차가 크게 반영될 수 있어요.'}
         </p>
         <Charts stats={stats} />

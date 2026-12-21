@@ -82,12 +82,36 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   const review = page.getByRole('article').filter({ hasText: original });
   await expect(review).toBeVisible();
   await expect(review.getByRole('img', { name: '만족도 5점 만점에 2점' })).toBeVisible();
-  await page.locator('#statistics summary').first().click();
+  const statistics = page.locator('#statistics > summary');
+  await expect(page.locator('.chart-grid')).toBeVisible();
+  await statistics.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.chart-grid')).toBeHidden();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('img', { name: /통증·불편감 점수 분포/ })).toBeVisible();
   await expect(page.locator('.chart').first().locator('.bar')).toHaveCount(5);
   await expect(page.locator('.confirmation')).toContainText('검사실 검사');
-  const columns = await page.locator('.chart-grid').evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
-  expect(columns).toBe(info.project.name === 'mobile' ? 2 : 5);
+  const grid = page.locator('.chart-grid');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const visibleBars = await grid.evaluate((node) => {
+    const bounds = node.getBoundingClientRect();
+    return Array.from(node.querySelectorAll('.chart')).filter((chart) => chart.getBoundingClientRect().right <= bounds.right + 1).length;
+  });
+  const mobile = info.project.name === 'mobile';
+  expect(visibleBars).toBe(mobile ? 2 : 5);
+  if (mobile) {
+    const next = page.getByRole('button', { name: '다음 차트' });
+    await next.focus();
+    for (let i = 2; i <= 5; i++) {
+      await page.keyboard.press('Enter');
+      await expect.poll(() => grid.locator('figure').nth(i).evaluate((figure) => {
+        const right = figure.parentElement!.getBoundingClientRect().right;
+        return Math.abs(figure.getBoundingClientRect().right - right);
+      })).toBeLessThan(1);
+    }
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
+  }
+  await expect(page.locator('.confirmation')).toBeInViewport({ ratio: 0.95 });
 
   const guest = await browser.newPage({ viewport: page.viewportSize() ?? undefined });
   try {

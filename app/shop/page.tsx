@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
-import { Badge, Feather, Palette, Tag } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Dialog } from '@/components/dialog';
+import { ItemPreview } from '@/components/item-preview';
 import { memberData } from '@/lib/member-data';
 import { urlWith } from '@/lib/model';
 import { shop } from '@/lib/queries';
 
 export const metadata = { title: '포인트샵' };
-const icons = { 'nickname-change': Feather, 'profile-title': Tag, 'quiet-badge': Badge, 'sage-accent': Palette };
 const login = urlWith('/login', { next: '/shop' });
 
 export default async function ShopPage() {
@@ -21,8 +20,7 @@ export default async function ShopPage() {
     </header>
     <ul className="shop-grid">{items.map((item) => {
       const owned = account?.entitlements[item.slug] ?? 0;
-      const Icon = icons[item.slug as keyof typeof icons] ?? Tag;
-      const preview = <span className={`product-icon ${item.slug}`}><Icon size={35} strokeWidth={1.6} aria-hidden /></span>;
+      const preview = <ItemPreview slug={item.slug} />;
       return <li key={item.slug}>
         <Dialog title={item.name} className="product" trigger={<>
           {preview}<strong>{item.name}</strong><span className="price">{item.price} P</span>

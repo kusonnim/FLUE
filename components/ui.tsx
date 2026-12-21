@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, type LucideIcon } from 'lucide-react';
 import { Average } from './stars';
 import { dateLabel, urlWith, type Condition, type Notice } from '@/lib/model';
 
@@ -11,10 +11,12 @@ export function SearchBox({ value }: { value?: string }) {
   </div>;
 }
 
-export function SectionTitle({ title, description, link, label }: { title: string; description?: string; link?: string; label?: string }) {
+export function SectionTitle({ title, description, link, label, icon: Icon }: {
+  title: string; description?: string; link?: string; label?: string; icon?: LucideIcon;
+}) {
   return (
     <div className="section-title">
-      <h2>{title}</h2>
+      <h2>{Icon && <Icon size={19} aria-hidden />}{title}</h2>
       {description && <span className="meta">{description}</span>}
       {link && <Link className="text-link" href={link}>{label ?? '전체 보기'} <ChevronRight size={14} /></Link>}
     </div>
