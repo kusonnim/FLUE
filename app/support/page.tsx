@@ -15,7 +15,7 @@ export const metadata = { title: '헬프센터' };
 export default async function Support() {
   const [user, announcements] = await Promise.all([currentUser(), notices()]);
   const contact = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
-  return <div className="wrap narrow page stack"><PageIntro title="헬프센터" description="FLUE 이용과 계정, 질병평 운영에 관한 도움을 받을 수 있어요." />
+  return <div className="wrap narrow page stack"><PageIntro title="헬프센터" />
     <section id="notices" className="panel"><SectionTitle title="공지사항" /><NoticeList items={announcements} /></section>
     <section className="panel accordion"><SectionTitle title="자주 묻는 질문" />{faq.map(([question, answer]) => <details key={question}><summary><strong>{question}</strong></summary><p className="muted">{answer}</p></details>)}</section>
     <section id="contact" className="panel padded info-block"><h2>서비스 문의</h2><p className="muted">문의는 서비스 운영팀이 받습니다. 연락처나 진료 문서를 문의 본문에 넣지 마세요.</p>

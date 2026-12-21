@@ -23,10 +23,12 @@ export default async function AccountPage() {
     {account.restriction && <p className="feedback error" role="status">{dateLabel(account.restriction)}까지 새 활동이 제한되어 있어요.</p>}
     <nav className="chips" aria-label="내 계정 메뉴">{[['profile','공개 프로필'],['reviews','내 질병평'],['points','포인트'],['reports','신고와 이의 제기'],['proposals','제안'],['inquiries','문의']].map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}{account.roles.length > 0 && <Link href="/admin">운영 도구</Link>}</nav>
     <section className="panel padded stack" id="profile"><SectionTitle title="공개 프로필" />
+      <details><summary className="text-link">{account.profile.nickname} · 프로필 수정</summary>
       <ActionForm task="profile"><label className="field">닉네임<input name="nickname" minLength={2} maxLength={24} defaultValue={account.profile.nickname} required /></label>
         <p>{account.profile.nickname_changed ? `추가 변경권 ${account.entitlements['nickname-change'] ?? 0}개 보유. 개인정보 보호를 위한 변경은 헬프센터에 문의해 주세요.` : '첫 닉네임 변경은 무료예요.'}</p>
         <label className="field">꾸미기<select name="cosmetic" defaultValue={account.profile.cosmetic ?? ''}><option value="">사용 안 함</option>{items.filter((item) => item.kind === 'cosmetic' && account.entitlements[item.slug] > 0).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label><button className="button primary small">프로필 저장</button>
       </ActionForm>
+      </details>
     </section>
     <section className="panel padded" id="reviews"><SectionTitle title="내 질병평" />
       {account.reviews.length ? <ul className="plain-list">{account.reviews.map((review) => <li key={review.id} className="ticket"><div className="toolbar"><Link className="text-link" href={`/diseases/${review.condition_slug}#review-${review.id}`}>{catalog.find((item) => item.slug === review.condition_slug)?.name ?? review.condition_slug}</Link><small>{dateLabel(review.created_at)} · {states[review.state]}</small></div>
@@ -39,7 +41,7 @@ export default async function AccountPage() {
         {items.filter((item) => account.entitlements[item.slug] > 0).map((item) =>
           <span key={item.slug}>{item.name} {account.entitlements[item.slug]}개</span>)}
       </div>}
-      <ul className="plain-list">{account.ledger.map((entry) => <li key={entry.event_key} className="account-summary"><span>{events[entry.event]} <small className="muted">{dateLabel(entry.created_at)}</small></span><strong>{entry.amount > 0 ? '+' : ''}{entry.amount} P</strong></li>)}</ul>
+      <details><summary>적립 및 사용 내역</summary><ul className="plain-list">{account.ledger.map((entry) => <li key={entry.event_key} className="account-summary"><span>{events[entry.event]} <small className="muted">{dateLabel(entry.created_at)}</small></span><strong>{entry.amount > 0 ? '+' : ''}{entry.amount} P</strong></li>)}</ul></details>
     </section>
     <section className="panel padded" id="reports"><SectionTitle title="신고와 이의 제기" />
       {account.reports.length || account.moderation.length ? <ul className="plain-list">{account.reports.map((report) => <li key={report.id}><strong>{reportReasons[report.reason as keyof typeof reportReasons]}</strong> · {states[report.state]}{report.decision && <p>{report.decision}</p>}</li>)}

@@ -63,6 +63,7 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   await page.keyboard.press('Space');
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('input[name="overall"][value="2"]')).toBeChecked();
+  await page.locator('.optional-info summary').click();
   const symptom = page.locator('input[name="symptoms"]').first();
   await symptom.focus();
   await page.keyboard.press('Space');
@@ -80,7 +81,11 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   await page.waitForURL(/\/diseases\/influenza#review-/);
   const review = page.getByRole('article').filter({ hasText: original });
   await expect(review).toBeVisible();
-  await expect(page.getByRole('table', { name: '통증·불편감 1점부터 5점까지 응답 수' })).toBeVisible();
+  await expect(review.getByRole('img', { name: '만족도 5점 만점에 2점' })).toBeVisible();
+  await page.locator('#statistics summary').first().click();
+  await expect(page.getByRole('img', { name: /통증·불편감 점수 분포/ })).toBeVisible();
+  await expect(page.locator('.chart').first().locator('.bar')).toHaveCount(5);
+  await expect(page.locator('.confirmation')).toContainText('검사실 검사');
   const columns = await page.locator('.chart-grid').evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
   expect(columns).toBe(info.project.name === 'mobile' ? 2 : 5);
 
@@ -115,6 +120,8 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   } finally { await guest.close(); }
 
   await review.getByRole('link', { name: '수정', exact: true }).click();
+  await expect(page.locator('[name="overall"][value="2"]')).toBeChecked();
+  await page.getByRole('radio', { name: '4점' }).first().check();
   await page.getByRole('textbox', { name: '경험 이야기' }).fill(edited);
   await page.getByRole('checkbox', { name: /본인이 겪은 경험/ }).check();
   await page.getByRole('button', { name: '수정 저장' }).click();
@@ -122,10 +129,16 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
 
   await page.goto('/shop');
   await expect(page.getByRole('link', { name: '60 P' })).toBeVisible();
-  const item = page.getByRole('article').filter({ has: page.getByRole('heading', { name: '기록하는 사람' }) });
-  await item.getByText('구매 확인', { exact: true }).click();
-  await item.getByRole('button', { name: '구매하기' }).click();
-  await expect(item.getByText('보유 1개')).toBeVisible();
+  await page.getByRole('button', { name: /기록 배지/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('포인트 부족');
+  await page.keyboard.press('Escape');
+  const item = page.getByRole('button', { name: /기록하는 사람/ });
+  await item.click();
+  const product = page.getByRole('dialog', { name: '기록하는 사람' });
+  await product.getByRole('button', { name: '구매하기' }).click();
+  await expect(product.getByRole('link', { name: '내 계정에서 사용' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(item).toContainText('보유 1개');
   await page.goto('/diseases/influenza');
   const written = page.getByRole('article').filter({ hasText: edited });
   await written.locator('summary').filter({ hasText: '질병평 삭제' }).click();

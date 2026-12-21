@@ -1,17 +1,14 @@
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { categoryName } from '@/lib/catalog';
-import { dateLabel, kinds, score, urlWith, type Condition, type Notice } from '@/lib/model';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { Average } from './stars';
+import { dateLabel, urlWith, type Condition, type Notice } from '@/lib/model';
 
-export function SearchBox({ value, home = false }: { value?: string; home?: boolean }) {
-  return (
-    <div className="search-box">
-      {!home && <h1>질병 검색</h1>}
-      <input aria-label="질병명, 별칭, 원인 또는 코드" name="q" defaultValue={value} placeholder="질병명, 별칭, 원인 또는 코드로 검색" maxLength={100} />
-      <button className="button primary" type="submit">검색</button>
-      {home && <Link className="button secondary" href="/symptoms">증상으로 찾기 <ChevronRight size={15} /></Link>}
-    </div>
-  );
+export function SearchBox({ value }: { value?: string }) {
+  return <div className="search-box">
+    <Search size={21} aria-hidden />
+    <input aria-label="질병명, 별칭, 원인 또는 코드" name="q" defaultValue={value} placeholder="질병명, 별칭, 원인 또는 코드" maxLength={100} />
+    <button type="submit">검색</button>
+  </div>;
 }
 
 export function SectionTitle({ title, description, link, label }: { title: string; description?: string; link?: string; label?: string }) {
@@ -41,26 +38,14 @@ export function CauseLinks({ item }: { item: Condition }) {
 }
 
 export function ConditionRow({ item }: { item: Condition }) {
-  const code = [item.code_system, item.code_version, item.code].filter(Boolean).join(' ');
-  return (
-    <li className="condition-row">
-      <div>
-        <div className="condition-title">
-          <Link href={`/diseases/${item.slug}`}>{item.name}</Link>
-          <span className="tag">{categoryName(item.category)}</span>
-          <span className="meta">{kinds[item.kind]}</span>
-        </div>
-        <div className="meta">{[...item.aliases, code].filter(Boolean).join(' · ')}</div>
-      </div>
-      <div className="condition-cause"><CauseLinks item={item} /></div>
-      <div className="condition-score">
-        {item.review_count
-          ? <span><span className="sr-only">만족도 </span><strong>{score(item.averages.overall)}</strong> / 5</span>
-          : <span>평가 없음</span>}
-        <span>질병평 {item.review_count}개</span>
-      </div>
-    </li>
-  );
+  return <li className="condition-row">
+    <div>
+      <Link className="subject" href={`/diseases/${item.slug}`}>{item.name}</Link>
+      {item.causes.length > 0 && <div><CauseLinks item={item} /></div>}
+    </div>
+    <Average value={item.averages.overall} />
+    <span className="review-count">질병평 {item.review_count}개</span>
+  </li>;
 }
 
 export function NoticeList({ items }: { items: Notice[] }) {

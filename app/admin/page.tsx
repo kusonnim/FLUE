@@ -39,7 +39,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
   const clinical = account.roles.includes('clinical_reviewer');
   const term = first(query.q).slice(0,100).toLowerCase();
   const matches = (...values: string[]) => !term || values.some((value) => value.toLowerCase().includes(term));
-  return <div className="wrap page stack admin"><PageIntro title="운영 도구" description="담당 권한에 해당하는 요청과 공개 상태를 관리해요." />
+  return <div className="wrap page stack admin"><PageIntro title="운영 도구" />
     <form className="filters" action="/admin"><label>대기열 검색<input name="q" defaultValue={term} maxLength={100} /></label><button className="button secondary small">검색</button><Link className="text-link" href="/admin">초기화</Link></form>
     {queue.moderate && <>
       <section className="panel padded stack"><SectionTitle title="신고 대기열" />

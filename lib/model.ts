@@ -28,6 +28,7 @@ export type Review = {
 };
 export type Statistics = {
   included: number; total: number;
+  basis_counts?: Partial<Record<keyof typeof bases, number>>;
   metrics: Record<Metric, { count: number; average: number | null; bins: number[] }>;
   duration: { count: number; average: number | null };
   symptoms: { count: number; tags: { name: string; count: number }[] };

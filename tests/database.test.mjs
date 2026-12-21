@@ -69,11 +69,18 @@ test('catalog, role isolation, review lifecycle, staff queues, and ledger', asyn
     assert.equal(page.reviews[0].author, '익명');
     assert.equal(page.reviews[0].mine, false);
     assert.equal(JSON.stringify(page).includes(alice), false);
+    assert.deepEqual(page.stats.basis_counts, { lab: 1 });
     assert.equal(page.stats.metrics.recovery.count, 0);
     assert.deepEqual(page.stats.metrics.pain.bins, [0,0,0,1,0]);
     assert.equal(page.stats.duration.average, 3);
     await save(alice, { ...seed, pain: 5, basis: 'guess' }, reviewId, true);
     assert.equal((await feed('clinician_or_lab')).stats.included, 0);
+    assert.deepEqual((await feed('clinician_or_lab')).stats.basis_counts, {});
+    const outsidePage = await guest("select public.review_feed('influenza','',2025,'winter','influenza-virus','helpful',12,12) as value");
+    assert.deepEqual(outsidePage.reviews, []);
+    assert.deepEqual(outsidePage.stats.basis_counts, { guess: 1 });
+    const differentSeason = await guest("select public.review_feed('influenza','',2025,'summer','','',0,12) as value");
+    assert.deepEqual(differentSeason.stats.basis_counts, {});
     assert.equal((await feed()).stats.metrics.pain.average, 5);
     assert.equal((await snapshot(alice)).balance, 60);
   });

@@ -71,6 +71,8 @@ export function ValidatedForm({ children, onSubmit, ...props }: ComponentProps<'
         const first = validate(event.currentTarget);
         if (first) {
           event.preventDefault();
+          const disclosure = first.closest('details');
+          if (disclosure) disclosure.open = true;
           first.focus();
           return;
         }
