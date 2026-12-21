@@ -3,8 +3,8 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
-export function Dialog({ title, trigger, children, className = 'tool-button' }: {
-  title: string; trigger: ReactNode; children: ReactNode; className?: string;
+export function Dialog({ title, trigger, children, className = 'tool-button', onDismiss }: {
+  title: string; trigger: ReactNode; children: ReactNode; className?: string; onDismiss?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -14,7 +14,7 @@ export function Dialog({ title, trigger, children, className = 'tool-button' }: 
       setOpen(true);
       ref.current?.showModal();
     }}>{trigger}</button>
-    <dialog id={id} ref={ref} aria-labelledby={id + '-title'} onClose={() => setOpen(false)}
+    <dialog id={id} ref={ref} aria-labelledby={id + '-title'} onClose={() => { setOpen(false); onDismiss?.(); }}
       onClick={(event) => {
         const target = event.target;
         if (target === event.currentTarget || (target instanceof Element && target.closest('a'))) ref.current?.close();

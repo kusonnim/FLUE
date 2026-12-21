@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Badge, ChevronRight, ExternalLink, ThumbsUp } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { bases, dateLabel, durations, metrics, publicSource, reportReasons, seasons, urlWith, type Review } from '@/lib/model';
+import { ReviewMenu } from './review-menu';
 import { Stars } from './stars';
 import { currentUser } from '@/lib/supabase';
 
@@ -30,67 +31,58 @@ function Attribution({ review }: { review: Review }) {
   );
 }
 
-function ReviewActions({ review, login }: { review: Review; login: string | null }) {
+function ReviewOptions({ review, login }: { review: Review; login: string | null }) {
+  return <ReviewMenu edit={review.mine ? `/reviews/${review.id}/edit` : undefined} login={login}>
+    {review.mine ? <ActionForm task="delete_review" id={review.id}>
+        <label className="check"><input type="checkbox" name="confirm" required />공개 질병평을 삭제하고 지급된 포인트를 회수하는 데 동의합니다.</label>
+        <button className="button danger small">질병평 삭제</button>
+      </ActionForm> : !login && <ActionForm task="report" id={review.id}>
+        <label className="field">신고 사유
+          <select name="reason" required defaultValue="">
+            <option value="" disabled>선택</option>
+            {Object.entries(reportReasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <label className="field">추가 설명 (선택)
+          <textarea name="detail" rows={3} maxLength={1500} placeholder="연락처나 의료기록을 포함하지 마세요." />
+        </label>
+        <button className="button secondary small">비공개로 신고 제출</button>
+      </ActionForm>}
+  </ReviewMenu>;
+}
+
+function Helpful({ review, login }: { review: Review; login: string | null }) {
   const helpful = <><ThumbsUp size={14} aria-hidden />도움돼요 <b>{review.helpful}</b></>;
-  if (review.mine) {
-    return (
-      <>
-        <span>{helpful}</span>
-        <Link href={`/reviews/${review.id}/edit`}>수정</Link>
-        <details>
-          <summary>질병평 삭제</summary>
-          <ActionForm task="delete_review" id={review.id}>
-            <label className="check"><input type="checkbox" name="confirm" required />공개 질병평을 삭제하고 지급된 포인트를 회수하는 데 동의합니다.</label>
-            <button className="button danger small">질병평 삭제</button>
-          </ActionForm>
-        </details>
-      </>
-    );
-  }
-  if (login) return <><Link href={login}>{helpful}</Link><Link href={login}>신고</Link></>;
-  return (
-    <>
-      <ActionForm task="reaction" id={review.id} className="inline-form">
-        <input type="hidden" name="add" value={review.reacted ? 'false' : 'true'} />
-        <button aria-pressed={review.reacted}>{helpful}</button>
-      </ActionForm>
-      <details>
-        <summary>신고</summary>
-        <ActionForm task="report" id={review.id}>
-          <label className="field">신고 사유
-            <select name="reason" required defaultValue="">
-              <option value="" disabled>선택</option>
-              {Object.entries(reportReasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </label>
-          <label className="field">추가 설명 (선택)
-            <textarea name="detail" rows={3} maxLength={1500} placeholder="연락처나 의료기록을 포함하지 마세요." />
-          </label>
-          <button className="button secondary small">비공개로 신고 제출</button>
-        </ActionForm>
-      </details>
-    </>
-  );
+  if (review.mine) return <span>{helpful}</span>;
+  if (login) return <Link href={login}>{helpful}</Link>;
+  return <ActionForm task="reaction" id={review.id} className="inline-form">
+    <input type="hidden" name="add" value={review.reacted ? 'false' : 'true'} />
+    <button aria-pressed={review.reacted}>{helpful}</button>
+  </ActionForm>;
 }
 
 export async function ReviewCard({ review, compact = false }: { review: Review; compact?: boolean }) {
   const user = await currentUser();
   const path = `/diseases/${review.slug}#review-${review.id}`;
+  const login = user ? null : urlWith('/login', { next: path });
   const period = review.year ? `${review.year}년${review.season ? ` ${seasons[review.season]}` : ''}` : '경험 시기 미상';
   const excerpt = compact && review.body.length > 160;
   return (
     <article className={`review${review.cosmetic === 'sage-accent' ? ' sage' : ''}`} id={`review-${review.id}`}>
       <div className="review-top">
-        {compact && <Link className="subject" href={path}>{review.condition_name}</Link>}
-        <Stars value={review.scores.overall!} />
-        {!compact && <Attribution review={review} />}
+        <div className="review-byline">
+          {compact && <Link className="subject" href={path}>{review.condition_name}</Link>}
+          <Stars value={review.scores.overall!} />
+          {!compact && <Attribution review={review} />}
+        </div>
         <time dateTime={review.created_at}>{dateLabel(review.created_at)}</time>
+        <ReviewOptions review={review} login={login} />
       </div>
       <p className="review-body">{excerpt ? `${review.body.slice(0, 160)}… ` : review.body}
         {excerpt && <Link className="text-link" href={path}>전문 보기 <ChevronRight size={14} /></Link>}
       </p>
       <div className="review-actions">
-        <ReviewActions review={review} login={user ? null : urlWith('/login', { next: path })} />
+        <Helpful review={review} login={login} />
         {!compact && <details className="experience">
           <summary>경험 정보</summary>
           <div>

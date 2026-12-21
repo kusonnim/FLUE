@@ -88,7 +88,7 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   await page.keyboard.press('Enter');
   await expect(page.locator('.chart-grid')).toBeHidden();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('img', { name: /통증·불편감 점수 분포/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: '통증·불편감 점수 분포' })).toBeVisible();
   await expect(page.locator('.chart').first().locator('.bar')).toHaveCount(5);
   await expect(page.locator('.confirmation')).toContainText('검사실 검사');
   const grid = page.locator('.chart-grid');
@@ -99,6 +99,27 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   });
   const mobile = info.project.name === 'mobile';
   expect(visibleBars).toBe(mobile ? 2 : 5);
+  const figures = grid.locator('figure');
+  await expect(figures).toHaveCount(6);
+  const widths = await figures.evaluateAll((charts) => charts.map((chart) => chart.getBoundingClientRect().width));
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+  const bars = grid.locator('.chart').first().getByRole('button');
+  const tip = grid.getByRole('tooltip');
+  await expect(tip).toHaveCount(0);
+  if (mobile) await bars.nth(1).tap();
+  else await bars.nth(1).hover();
+  await expect(tip).toHaveCount(1);
+  await expect(tip).toHaveText(/개 · .*%/);
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await bars.first().focus();
+  await page.keyboard.press('Tab');
+  await expect(bars.nth(1)).toBeFocused();
+  await expect(tip).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.locator('.extra-stats > summary').click();
+  await expect(page.locator('.extra-groups section')).toHaveCount(3);
+  await page.locator('.extra-stats > summary').click();
   if (mobile) {
     const next = page.getByRole('button', { name: '다음 차트' });
     await next.focus();
@@ -124,7 +145,10 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
     const reporter = await register(guest, request);
     await guest.goto('http://127.0.0.1:3030/diseases/influenza');
     const publicReview = guest.getByRole('article').filter({ hasText: original });
-    await publicReview.locator('summary').filter({ hasText: '신고' }).click();
+    const otherMenu = publicReview.getByRole('button', { name: '질병평 더보기' });
+    await otherMenu.click();
+    await expect(publicReview.getByRole('link', { name: '수정' })).toHaveCount(0);
+    await publicReview.getByRole('button', { name: '신고', exact: true }).click();
     await publicReview.getByRole('combobox', { name: '신고 사유' }).selectOption('other');
     await publicReview.getByRole('textbox', { name: '추가 설명 (선택)' }).fill('가상 신고 기능 확인');
     await publicReview.getByRole('button', { name: '비공개로 신고 제출' }).click();
@@ -143,6 +167,14 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
     await deleteAccount(guest);
   } finally { await guest.close(); }
 
+  const myMenu = review.getByRole('button', { name: '질병평 더보기' });
+  await myMenu.focus();
+  await page.keyboard.press('Enter');
+  await expect(review.getByRole('button', { name: '신고' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(myMenu).toBeFocused();
+  await expect(myMenu).toHaveAttribute('aria-expanded', 'false');
+  await myMenu.click();
   await review.getByRole('link', { name: '수정', exact: true }).click();
   await expect(page.locator('[name="overall"][value="2"]')).toBeChecked();
   await page.getByRole('radio', { name: '4점' }).first().check();
@@ -165,7 +197,10 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   await expect(item).toContainText('보유 1개');
   await page.goto('/diseases/influenza');
   const written = page.getByRole('article').filter({ hasText: edited });
-  await written.locator('summary').filter({ hasText: '질병평 삭제' }).click();
+  await written.getByRole('button', { name: '질병평 더보기' }).click();
+  await written.getByRole('button', { name: '삭제', exact: true }).click();
+  await written.getByRole('button', { name: '질병평 삭제' }).click();
+  await expect(written.getByRole('alert').first()).toBeVisible();
   await written.getByRole('checkbox').check();
   await written.getByRole('button', { name: '질병평 삭제' }).click();
   await expect(page.locator('.shop-price')).toHaveText('-20 P');

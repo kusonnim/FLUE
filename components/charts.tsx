@@ -1,7 +1,14 @@
 import { bases, metrics, score, seasons, type Statistics } from '@/lib/model';
-import { ChartStrip } from './chart-strip';
+import { ChartStrip, RatingBar } from './chart-strip';
 
 const palette = ['#188477', '#72bfb2', '#e4b451', '#8291bf', '#cbd2da'];
+
+function percentage(count: number, total: number) {
+  const value = 100 * count / total;
+  if (count && value < 0.1) return '0.1% 미만';
+  if (count < total && value > 99.9) return '99.9% 초과';
+  return value.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '%';
+}
 
 function Confirmation({ stats }: { stats: Statistics }) {
   const counts = stats.basis_counts;
@@ -16,21 +23,17 @@ function Confirmation({ stats }: { stats: Statistics }) {
     return `${color} ${100 * before / stats.included}% ${100 * (before + count) / stats.included}%`;
   });
   return <figure className="confirmation" tabIndex={0}>
-    <div className="pie" aria-hidden style={{ background: segments.length === 1 ? entries[0].color : `conic-gradient(${segments.join(',')})` }} />
     <figcaption>
-      <h3>경험 확인 방식 <span className="meta">본인 보고 · {stats.included}개</span></h3>
-      <ul>
-        {entries.map(({ label, color, count }) => {
-          const percent = 100 * count / stats.included;
-          return <li key={label}>
-            <i style={{ backgroundColor: color }} aria-hidden />{label}
-            <span>{count}개</span>
-            <strong>{percent < 0.1 ? '0.1% 미만' : percent.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '%'}</strong>
-          </li>;
-        })}
-      </ul>
-      <p className="meta">작성자가 선택한 방식이며 별도 검증을 거치지 않았어요.</p>
+      <h3>경험 확인 방식</h3>
+      <span className="meta">응답 {stats.included}개</span>
     </figcaption>
+    <div className="pie" aria-hidden style={{ background: segments.length === 1 ? entries[0].color : `conic-gradient(${segments.join(',')})` }} />
+    <ul>
+      {entries.map(({ label, color, count }) => <li key={label}>
+        <i style={{ backgroundColor: color }} aria-hidden /><span>{label}</span>
+        <span>{count}개</span><strong>{percentage(count, stats.included)}</strong>
+      </li>)}
+    </ul>
   </figure>;
 }
 
@@ -45,15 +48,9 @@ export function Charts({ stats }: { stats: Statistics }) {
             <span className="chart-value">{score(data.average)}</span> <span className="meta">응답 {data.count}개</span>
           </figcaption>
           {data.count ? <>
-            <div className="plot" tabIndex={0} role="img"
-              aria-label={`${label} 점수 분포. ${data.bins.map((count, i) => `${i + 1}점 ${count}개`).join(', ')}`}>
-              {data.bins.map((count, i) => <div key={i} className="column" aria-hidden>
-                <div className="track">
-                  <div className="bar" style={{ height: `${100 * count / data.count}%` }} />
-                  <span className="bar-count">{count}개</span>
-                </div>
-                <span>{i + 1}</span>
-              </div>)}
+            <div className="plot" role="group" aria-label={`${label} 점수 분포`}>
+              {data.bins.map((count, i) => <RatingBar key={i} rating={i + 1}
+                height={100 * count / data.count} description={`${count}개 · ${percentage(count, data.count)}`} />)}
             </div>
             <p className="scale">
               <span><span className="sr-only">1점 </span>{low}</span>
@@ -64,14 +61,30 @@ export function Charts({ stats }: { stats: Statistics }) {
       })}
       <Confirmation stats={stats} />
     </ChartStrip>
-    <p className="chart-caption">막대는 응답 비율(0~100%)이며 ‘해당 없음’은 제외했어요.</p>
+    <p className="chart-caption">
+      공개 질병평 {stats.total}개 중 {stats.included}개 · 막대는 ‘해당 없음’을 제외한 응답 비율(0~100%)이에요.
+      {' '}경험과 확인 방식은 작성자의 자가 보고로, 별도 검증을 거치지 않았으며 의학적 중증도를 나타내지 않아요.
+      {stats.included < 5 && ' 응답이 적어 개인차가 크게 반영될 수 있어요.'}
+    </p>
     <details className="extra-stats">
-      <summary>회복 기간 · 증상 · 계절 보기</summary>
-      <dl>
-        <dt>평균 회복 기간</dt><dd>{duration.average === null ? '회복 일수 응답 없음' : `${duration.average.toFixed(1)}일 · 응답 ${duration.count}개`}</dd>
-        <dt>보고된 증상</dt><dd>응답 {symptoms.count}개 · {symptoms.tags.map((tag) => `${tag.name} ${tag.count}개`).join(' · ') || '표시할 증상 없음'}</dd>
-        <dt>경험 시기</dt><dd>{stats.seasons.map(({ name, count }) => `${seasons[name]} ${count}개`).join(' · ') || '계절 응답 없음'}</dd>
-      </dl>
+      <summary>회복 기간 · 증상 · 계절</summary>
+      <div className="extra-groups">
+        <section>
+          <h3>평균 회복 기간</h3>
+          {duration.average === null ? <p>회복 일수 응답 없음</p> :
+            <p><strong>{duration.average.toFixed(1)}일</strong> 응답 {duration.count}개</p>}
+        </section>
+        <section>
+          <h3>보고된 증상 <span className="meta">응답 {symptoms.count}개</span></h3>
+          {symptoms.tags.length ? <ul>{symptoms.tags.map(({ name, count }) =>
+            <li key={name}>{name}<b>{count}개</b></li>)}</ul> : <p>표시할 증상 없음</p>}
+        </section>
+        <section>
+          <h3>경험 계절</h3>
+          {stats.seasons.length ? <ul>{stats.seasons.map(({ name, count }) =>
+            <li key={name}>{seasons[name]}<b>{count}개</b></li>)}</ul> : <p>계절 응답 없음</p>}
+        </section>
+      </div>
     </details>
   </>;
 }

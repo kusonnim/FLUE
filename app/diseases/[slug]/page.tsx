@@ -84,9 +84,6 @@ export default async function Disease({ params, searchParams }: Props) {
       </div>
       {stats.included ? <details className="panel statistics" id="statistics" open>
         <summary><ChartColumn size={18} aria-hidden />경험 통계<ChevronDown size={17} aria-hidden /></summary>
-        <p className="meta">공개 질병평 {stats.total}개 중 {stats.included}개 · 개인의 경험이며 의학적 중증도를 나타내지 않아요.
-          {stats.included < 5 && ' 응답이 적어 개인차가 크게 반영될 수 있어요.'}
-        </p>
         <Charts stats={stats} />
       </details> : <Empty title={stats.total ? '선택한 조건에 해당하는 질병평이 없어요.' : '아직 공개된 질병평이 없어요.'}>
         {stats.total ? <Link className="text-link" href={path}>모든 경험 보기</Link> :
