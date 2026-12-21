@@ -334,9 +334,9 @@ dialog::backdrop { background: rgb(24 37 35 / 32%); }
 .chart-grid :is(.meta, .scale), .chart-caption { font-size: 12px; color: var(--muted); }
 .scale { display: flex; justify-content: space-between; gap: 4px; margin-top: 3px; }
 .scale > span:last-child { text-align: right; }
-.plot { display: flex; position: relative; font-size: 12px; text-align: center; margin-top: 28px; }
-.column { flex: 1; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.column:focus-visible, .confirmation:focus-visible { outline-offset: -2px; }
+.plot { display: flex; font-size: 12px; text-align: center; }
+.plot, .pie { margin-top: 12px; }
+.column { flex: 1; }
 .track {
   height: var(--plot-height); display: flex; align-items: end; justify-content: center; position: relative;
   border-block: 1px solid #dde6e4; margin-bottom: 2px;
@@ -344,20 +344,10 @@ dialog::backdrop { background: rgb(24 37 35 / 32%); }
 .track::before { content: ''; position: absolute; top: 50%; width: 100%; border-bottom: 1px dashed #e1e8e8; }
 .bar { position: relative; width: 62%; max-width: 25px; background: #3b958a; border-radius: 2px 2px 0 0; }
 .chart:first-child .bar { background: var(--gold); }
-.bar-tip {
-  position: absolute; bottom: calc(100% + 4px); width: max-content; max-width: 100%;
-  border-radius: 4px; background: var(--ink); color: white; padding: 2px 7px;
-  line-height: 18px; font-weight: 500; pointer-events: none; z-index: 1;
-}
-.column:has(.bar-tip) .track { background-color: var(--canvas); }
-.column:has(.bar-tip) .track::after {
-  content: ''; position: absolute; bottom: 100%; border: 5px solid transparent;
-  border-top-color: var(--ink); border-bottom: none;
-}
 .no-data { color: var(--muted); align-self: center; text-align: center; font-size: 12px; }
 .confirmation figcaption { text-align: center; }
 .confirmation .meta { line-height: 32px; }
-.pie { justify-self: center; width: var(--plot-height); aspect-ratio: 1; border-radius: 50%; margin-top: 28px; }
+.pie { justify-self: center; width: var(--plot-height); aspect-ratio: 1; border-radius: 50%; }
 .confirmation ul {
   display: grid; gap: 2px; width: 100%; max-width: 200px; justify-self: center;
   /* The other columns use the space immediately below the plot for score labels. */

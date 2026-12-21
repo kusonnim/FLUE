@@ -1,5 +1,5 @@
 import { bases, metrics, score, seasons, type Statistics } from '@/lib/model';
-import { ChartStrip, RatingBar } from './chart-strip';
+import { ChartStrip } from './chart-strip';
 
 const palette = ['#188477', '#72bfb2', '#e4b451', '#8291bf', '#cbd2da'];
 
@@ -22,7 +22,7 @@ function Confirmation({ stats }: { stats: Statistics }) {
     const before = entries.slice(0, index).reduce((n, row) => n + row.count, 0);
     return `${color} ${100 * before / stats.included}% ${100 * (before + count) / stats.included}%`;
   });
-  return <figure className="confirmation" tabIndex={0}>
+  return <figure className="confirmation">
     <figcaption>
       <h3>경험 확인 방식</h3>
       <span className="meta">응답 {stats.included}개</span>
@@ -49,8 +49,11 @@ export function Charts({ stats }: { stats: Statistics }) {
           </figcaption>
           {data.count ? <>
             <div className="plot" role="group" aria-label={`${label} 점수 분포`}>
-              {data.bins.map((count, i) => <RatingBar key={i} rating={i + 1}
-                height={100 * count / data.count} description={`${count}개 · ${percentage(count, data.count)}`} />)}
+              {data.bins.map((count, i) => <span key={i} className="column" role="img"
+                aria-label={`${i + 1}점, ${count}개 · ${percentage(count, data.count)}`}>
+                <span className="track"><span className="bar" style={{ height: `${100 * count / data.count}%` }} /></span>
+                {i + 1}
+              </span>)}
             </div>
             <p className="scale">
               <span><span className="sr-only">1점 </span>{low}</span>
