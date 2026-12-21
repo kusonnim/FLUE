@@ -1,0 +1,51 @@
+{
+  "sourceCheckedOn": "2026-12-21",
+  "categories": [
+    { "slug": "respiratory", "name": "호흡기" },
+    { "slug": "digestive", "name": "소화기" },
+    { "slug": "skin", "name": "피부" },
+    { "slug": "pain", "name": "통증·신경" },
+    { "slug": "injury", "name": "근골격계" },
+    { "slug": "eyes", "name": "눈" }
+  ],
+  "causes": [
+    { "slug": "influenza-virus", "name": "인플루엔자 바이러스", "kind": "바이러스", "aliases": ["Influenza virus"], "source": 5232 },
+    { "slug": "sars-cov-2", "name": "SARS-CoV-2", "kind": "바이러스", "aliases": ["코로나19 바이러스"], "source": 6677 },
+    { "slug": "norovirus", "name": "노로바이러스", "kind": "바이러스", "aliases": ["Norovirus"], "source": 6756 },
+    { "slug": "physical-injury", "name": "외상", "kind": "물리적 손상", "aliases": ["Physical injury"], "source": 5441 }
+  ],
+  "symptoms": [
+    { "slug": "cough", "name": "기침", "conditions": ["cough", "common-cold", "influenza", "covid-19", "asthma"] },
+    { "slug": "fever", "name": "발열", "conditions": ["influenza", "covid-19", "viral-gastroenteritis"] },
+    { "slug": "runny-nose", "name": "콧물", "conditions": ["common-cold", "influenza"] },
+    { "slug": "headache", "name": "두통", "conditions": ["headache", "migraine", "influenza"] },
+    { "slug": "diarrhea", "name": "설사", "conditions": ["viral-gastroenteritis", "irritable-bowel-syndrome"] },
+    { "slug": "nausea", "name": "메스꺼움", "conditions": ["viral-gastroenteritis", "migraine"] },
+    { "slug": "itching", "name": "가려움", "conditions": ["urticaria", "atopic-dermatitis", "eczema", "allergic-conjunctivitis"] },
+    { "slug": "eye-discomfort", "name": "눈 불편감", "conditions": ["dry-eye", "allergic-conjunctivitis", "epidemic-keratoconjunctivitis"] },
+    { "slug": "back-pain", "name": "허리 통증", "conditions": ["low-back-pain"] },
+    { "slug": "joint-pain", "name": "관절 통증", "conditions": ["sprain"] }
+  ],
+  "conditions": [
+    { "slug": "influenza", "name": "인플루엔자", "aliases": ["독감", "Influenza", "Flu"], "category": "respiratory", "kind": "disease", "source": 5232, "causes": ["influenza-virus"] },
+    { "slug": "common-cold", "name": "감기", "aliases": ["Common cold"], "category": "respiratory", "kind": "condition", "source": 5423, "causes": [] },
+    { "slug": "viral-gastroenteritis", "name": "급성 바이러스 위장관염", "aliases": ["바이러스성 장염", "Viral gastroenteritis"], "category": "digestive", "kind": "disease", "source": 6756, "causes": ["norovirus"] },
+    { "slug": "headache", "name": "두통", "aliases": ["Headache"], "category": "pain", "kind": "symptom", "source": 5830, "causes": [] },
+    { "slug": "urticaria", "name": "두드러기", "aliases": ["Urticaria", "Hives"], "category": "skin", "kind": "condition", "source": 6581, "causes": [] },
+    { "slug": "sprain", "name": "염좌", "aliases": ["발목 염좌", "Sprain"], "category": "injury", "kind": "injury", "source": 5441, "causes": ["physical-injury"] },
+    { "slug": "covid-19", "name": "코로나19", "aliases": ["코로나바이러스감염증-19", "COVID-19"], "category": "respiratory", "kind": "disease", "source": 6677, "causes": ["sars-cov-2"] },
+    { "slug": "cough", "name": "기침(성인)", "aliases": ["기침", "Cough"], "category": "respiratory", "kind": "symptom", "source": 6253, "causes": [] },
+    { "slug": "asthma", "name": "천식", "aliases": ["Asthma"], "category": "respiratory", "kind": "disease", "source": 6784, "causes": [] },
+    { "slug": "constipation", "name": "변비", "aliases": ["Constipation"], "category": "digestive", "kind": "symptom", "source": 5827, "causes": [] },
+    { "slug": "gerd", "name": "위식도역류질환", "aliases": ["GERD", "Gastroesophageal reflux disease"], "category": "digestive", "kind": "disease", "source": 2057, "causes": [] },
+    { "slug": "irritable-bowel-syndrome", "name": "과민성장증후군", "aliases": ["IBS", "과민성 대장 증후군"], "category": "digestive", "kind": "condition", "source": 5250, "causes": [] },
+    { "slug": "atopic-dermatitis", "name": "아토피피부염", "aliases": ["아토피", "Atopic dermatitis"], "category": "skin", "kind": "disease", "source": 6582, "causes": [] },
+    { "slug": "eczema", "name": "습진", "aliases": ["Eczema"], "category": "skin", "kind": "condition", "source": 5694, "causes": [] },
+    { "slug": "acne", "name": "여드름", "aliases": ["Acne"], "category": "skin", "kind": "condition", "source": 6969, "causes": [] },
+    { "slug": "migraine", "name": "편두통", "aliases": ["Migraine"], "category": "pain", "kind": "disease", "source": 6557, "causes": [] },
+    { "slug": "low-back-pain", "name": "요통", "aliases": ["허리 통증", "Low back pain"], "category": "injury", "kind": "symptom", "source": 3796, "causes": [] },
+    { "slug": "dry-eye", "name": "안구건조증", "aliases": ["Dry eye"], "category": "eyes", "kind": "condition", "source": 6983, "causes": [] },
+    { "slug": "allergic-conjunctivitis", "name": "알레르기결막염", "aliases": ["Allergic conjunctivitis"], "category": "eyes", "kind": "disease", "source": 5266, "causes": [] },
+    { "slug": "epidemic-keratoconjunctivitis", "name": "유행각결막염", "aliases": ["Epidemic keratoconjunctivitis"], "category": "eyes", "kind": "disease", "source": 5270, "causes": [] }
+  ]
+}

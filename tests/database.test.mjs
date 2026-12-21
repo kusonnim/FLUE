@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+
+const migrations = new URL('../supabase/migrations/', import.meta.url);
+const alice = '10000000-0000-4000-8000-000000000001';
+const bob = '10000000-0000-4000-8000-000000000002';
+const staff = '10000000-0000-4000-8000-000000000003';
+const unverified = '10000000-0000-4000-8000-000000000004';
+const reviewId = '20000000-0000-4000-8000-000000000001';
+const seed = { attest: true, body: '가상 테스트 자료입니다. 집계와 포인트 회수를 확인하는 문장입니다.', basis: 'lab', cause_slug: 'influenza-virus', year: 2025, season: 'winter', duration: 'days', days: 3, overall: 2, pain: 4, disruption: 3, recovery: null, repeat: 1, anonymous: true, symptom_answered: true, symptoms: ['fever'] };
+
+test('catalog, role isolation, review lifecycle, staff queues, and ledger', async (t) => {
+  const database = await PGlite.create();
+  t.after(() => database.close());
+  await database.exec(`create role anon; create role authenticated; create schema auth;
+    create table auth.users(id uuid primary key,email_confirmed_at timestamptz);
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+    $$;
+    insert into auth.users values ('${alice}',now()),('${bob}',now()),('${staff}',now()),('${unverified}',null);`);
+  for (const name of (await readdir(migrations)).filter((filename) => filename.endsWith('.sql')).sort()) {
+    await database.exec(await readFile(new URL(name, migrations), 'utf8'));
+  }
+  await database.query("insert into flue.staff values($1,'admin')", [staff]);
+
+  async function query(role, user, statement, parameters = []) {
+    return database.transaction(async (tx) => {
+      await tx.exec(role === 'anon' ? 'set local role anon' : 'set local role authenticated');
+      await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [user ?? '']);
+      return (await tx.query(statement, parameters)).rows[0]?.value;
+    });
+  }
+  const guest = (sql, args) => query('anon', null, sql, args);
+  const member = (user, sql, args) => query('authenticated', user, sql, args);
+  const snapshot = (user) => member(user, 'select public.member_snapshot() as value');
+  const save = (user, values, id = reviewId, edit = false) => member(user, "select public.save_review($1,'influenza',$2,$3) as value", [id, values, edit]);
+  const feed = (basis = '') => guest("select public.review_feed('influenza',$1,null,'','','',0,12) as value", [basis]);
+  const action = (user, task, data) => member(user, 'select public.community_action($1,$2) as value', [task,data]);
+  const moderate = (user, task, data) => member(user, 'select public.staff_action($1,$2) as value', [task,data]);
+
+  await t.test('published catalog is searchable with Korean aliases and Latin cause names', async () => {
+    assert.equal(await guest('select count(*)::int as value from public.condition_directory'), 20);
+    for (const term of ['독 감', 'ＩＮＦＬＵＥＮＺＡ', 'Influenza virus']) {
+      const results = await guest("select public.search_conditions($1,'','','',0,'',0) as value", [term]);
+      assert.equal(results.total, 1);
+      assert.equal(results.items[0].slug, 'influenza');
+    }
+    await assert.rejects(guest('select * from flue.reviews'), /permission denied/);
+    await assert.rejects(guest('select public.member_snapshot()'), /permission denied/);
+    await assert.rejects(snapshot(unverified), /membership_required/);
+    await assert.rejects(moderate(bob, 'review', { id: reviewId, action: 'hide', reason: '테스트 처리 사유' }), /staff_required/);
+  });
+
+  await t.test('review writes and aggregates, de-identification, and owner isolation', async () => {
+    assert.equal((await feed()).stats.included, 0);
+    await assert.rejects(save(alice, { ...seed, pain: 6 }), /check constraint/);
+    assert.equal((await snapshot(alice)).balance, 30);
+    assert.equal(await save(alice, seed), reviewId);
+    assert.equal(await save(alice, seed), reviewId);
+    assert.equal((await snapshot(alice)).balance, 60);
+    await assert.rejects(save(alice, seed, randomUUID()), /duplicate_review/);
+    assert.equal(await member(bob, 'select public.own_review($1) as value', [reviewId]), null);
+    await assert.rejects(save(bob, seed, reviewId, true), /review_unavailable/);
+    await assert.rejects(member(bob, 'select * from flue.ledger'), /permission denied/);
+    const page = await feed('clinician_or_lab');
+    assert.equal(page.reviews[0].author, '익명');
+    assert.equal(page.reviews[0].mine, false);
+    assert.equal(JSON.stringify(page).includes(alice), false);
+    assert.equal(page.stats.metrics.recovery.count, 0);
+    assert.deepEqual(page.stats.metrics.pain.bins, [0,0,0,1,0]);
+    assert.equal(page.stats.duration.average, 3);
+    await save(alice, { ...seed, pain: 5, basis: 'guess' }, reviewId, true);
+    assert.equal((await feed('clinician_or_lab')).stats.included, 0);
+    assert.equal((await feed()).stats.metrics.pain.average, 5);
+    assert.equal((await snapshot(alice)).balance, 60);
+  });
+
+  await t.test('purchases are idempotent and every debit is accounted for', async () => {
+    const buy = (id, slug) => member(alice, 'select public.buy_item($1,$2) as value', [id,slug]);
+    const id = randomUUID();
+    assert.equal(await buy(id,'profile-title'), 10);
+    assert.equal(await buy(id,'profile-title'), 10);
+    await assert.rejects(buy(randomUUID(),'profile-title'), /already_owned/);
+    await assert.rejects(buy(randomUUID(),'nickname-change'), /insufficient_points/);
+    const race = await Promise.allSettled([0,1].map(() => member(bob,'select public.buy_item($1,$2) as value',[randomUUID(),'nickname-change'])));
+    assert.equal(race.filter((entry) => entry.status === 'fulfilled').length, 1);
+    assert.equal((await snapshot(bob)).balance, 0);
+  });
+
+  await t.test('reports, hide/restore, appeals, timed sanctions and deletion', async () => {
+    await action(bob, 'reaction', { id: reviewId, add: 'true' });
+    await action(bob, 'reaction', { id: reviewId, add: 'true' });
+    assert.equal((await feed()).reviews[0].helpful, 1);
+    await action(bob, 'report', { id: reviewId, reason: 'privacy', detail: '가상 신고 예시' });
+    await action(bob, 'report', { id: reviewId, reason: 'privacy', detail: '중복 보고' });
+    assert.equal((await snapshot(alice)).reports.length, 0);
+    const reports = (await snapshot(bob)).reports;
+    assert.equal(reports.length, 1);
+    const queue = await member(staff, 'select public.staff_queue() as value');
+    assert.equal(queue.reports[0].id, reports[0].id);
+    assert.equal(JSON.stringify(queue).includes(bob), false);
+    await moderate(staff, 'report', { id: reports[0].id, action: 'hide', reason: '테스트 숨김 사유' });
+    assert.equal((await feed()).stats.total, 0);
+    const hidden = await snapshot(alice);
+    assert.equal(hidden.balance, -20);
+    await action(alice, 'appeal', { id: hidden.moderation[0].id, body: '가상 이의 제기 사유입니다.' });
+    const appealed = await snapshot(alice);
+    await moderate(staff, 'appeal', { id: appealed.appeals[0].id, action: 'accept', reason: '테스트 이의 제기 승인' });
+    assert.equal((await feed()).stats.total, 1);
+    assert.equal((await snapshot(alice)).balance, 10);
+    await moderate(staff, 'review', { id: reviewId, action: 'restrict', days: '1', reason: '테스트 작성 제한' });
+    await assert.rejects(save(alice, seed, randomUUID()), /account_restricted/);
+    await member(alice, 'select public.delete_review($1) as value', [reviewId]);
+    await member(alice, 'select public.delete_review($1) as value', [reviewId]);
+    assert.equal((await snapshot(alice)).balance, -20);
+    assert.equal((await feed()).reviews.length, 0);
+  });
+
+  await t.test('proposals and inquiry replies are private until explicit staff action', async () => {
+    await action(bob, 'proposal', { topic: 'condition', name: '가상 테스트 항목', kind: 'condition', source: 'https://example.invalid/catalog', category: 'digestive', aliases: '' });
+    const [proposal] = (await snapshot(bob)).proposals;
+    assert.equal((await snapshot(alice)).proposals.length, 0);
+    assert.equal(await guest("select count(*)::int as value from public.condition_directory where slug='test-entry'"), 0);
+    await moderate(staff, 'proposal', { id: proposal.id, action: 'approve', slug: 'test-entry', reason: '가상 자료의 승인 테스트' });
+    assert.equal(await guest("select count(*)::int as value from public.condition_directory where slug='test-entry'"), 1);
+    assert.equal((await snapshot(bob)).balance, 20);
+    await action(bob, 'inquiry', { title: '가상 문의', body: '테스트용 비공개 문의입니다.' });
+    const [inquiry] = (await snapshot(bob)).inquiries;
+    await moderate(staff, 'inquiry', { id: inquiry.id, reason: '테스트용 비공개 답변입니다.' });
+    assert.equal((await snapshot(bob)).inquiries[0].replies.length, 1);
+    assert.equal((await snapshot(alice)).inquiries.length, 0);
+    await member(alice, 'select public.delete_account() as value');
+    await assert.rejects(snapshot(alice), /membership_required/);
+  });
+});

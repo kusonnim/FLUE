@@ -1,0 +1,138 @@
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
+
+const mailpit = 'http://127.0.0.1:54324';
+const password = 'ExampleLocalTest-71!';
+
+async function openMail(page: Page, request: APIRequestContext, address: string, type: string) {
+  let link = '';
+  await expect.poll(async () => {
+    const mailbox = await request.get(`${mailpit}/api/v1/search`, { params: { query: `to:${address}` } });
+    if (!mailbox.ok()) return false;
+    const data = await mailbox.json() as { messages?: { ID: string }[] };
+    for (const { ID } of data.messages ?? []) {
+      const response = await request.get(`${mailpit}/api/v1/message/${ID}`);
+      const message = await response.json() as { HTML: string };
+      const urls = [...message.HTML.matchAll(/href="([^"]+)"/g)].map((match) => match[1].replaceAll('&amp;', '&'));
+      link = urls.find((url) => url.includes(`/auth/v1/verify`) && url.includes(`type=${type}`)) ?? '';
+      if (link) return true;
+    }
+    return false;
+  }, { timeout: 20000 }).toBe(true);
+  const verificationUrl = new URL(link);
+  expect(['127.0.0.1', 'localhost']).toContain(verificationUrl.hostname);
+  await page.goto(link);
+}
+
+async function register(page: Page, request: APIRequestContext) {
+  const address = `flue-e2e-${randomUUID()}@example.com`;
+  await page.goto('http://127.0.0.1:3030/signup');
+  await page.getByRole('textbox', { name: '이메일' }).fill(address);
+  await page.getByLabel('비밀번호', { exact: true }).fill(password);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: '회원가입', exact: true }).click();
+  await expect(page.getByText(/가입을 계속하려면/)).toBeVisible();
+  await openMail(page, request, address, 'signup');
+  await expect(page.getByRole('heading', { name: '내 계정' })).toBeVisible();
+  await expect(page.locator('.shop-price')).toHaveText('30 P');
+  return address;
+}
+
+async function deleteAccount(page: Page) {
+  await page.getByText('계정 삭제 확인', { exact: true }).click();
+  await page.getByRole('textbox', { name: /확인란에/ }).fill('계정 삭제');
+  await page.getByRole('button', { name: '계정 삭제', exact: true }).click();
+  await expect(page.getByRole('link', { name: '로그인', exact: true })).toBeVisible();
+}
+
+test('verified review lifecycle, private reports, concurrent purchases, and account recovery', async ({ browser, page, request }, info) => {
+  test.setTimeout(180000);
+  const address = await register(page, request);
+  const original = `가상 테스트 질병평입니다. 공개 열람을 확인하는 예시 ${address.slice(9,17)}입니다.`;
+  const edited = `${original} 수정 결과도 공개 목록에 반영됩니다.`;
+
+  await page.goto('/diseases/influenza/review/new');
+  await page.getByRole('combobox', { name: '확인 방식' }).selectOption('lab');
+  await page.locator('input[name="overall"][value="2"]').check();
+  await page.locator('input[name="pain"][value="4"]').check();
+  await page.locator('input[name="disruption"][value="3"]').check();
+  await page.locator('input[name="recovery"][value="na"]').check();
+  await page.locator('input[name="repeat"][value="1"]').check();
+  await page.getByRole('textbox', { name: '경험 이야기' }).fill(original);
+  await page.getByRole('button', { name: '미리보기' }).click();
+  await expect(page.getByRole('heading', { name: '공개 미리보기 · 익명' })).toBeVisible();
+  await page.getByRole('checkbox', { name: /본인이 겪은 경험/ }).check();
+  await page.getByRole('button', { name: '질병평 공개' }).click();
+  await page.waitForURL(/\/diseases\/influenza#review-/);
+  const review = page.getByRole('article').filter({ hasText: original });
+  await expect(review).toBeVisible();
+  await expect(page.getByRole('table', { name: '통증·불편감 1점부터 5점까지 응답 수' })).toBeVisible();
+  if (info.project.name === 'mobile') {
+    await expect(page.locator('.chart-grid')).toHaveCSS('grid-template-columns', /^\d+(?:\.\d+)?px$/);
+  }
+
+  const guest = await browser.newPage({ viewport: page.viewportSize() ?? undefined });
+  try {
+    await guest.goto('http://127.0.0.1:3030/diseases/influenza');
+    await expect(guest.getByText(original, { exact: true })).toBeVisible();
+    await expect(guest.getByText(address, { exact: false })).toHaveCount(0);
+    const destination = process.env.FLUE_SCREENSHOT_DIR;
+    if (destination) await guest.screenshot({ path: join(destination, `detail-fixture-${info.project.name}.png`), fullPage: true, caret: 'initial', style: 'nextjs-portal { display: none !important; }' });
+
+    const reporter = await register(guest, request);
+    await guest.goto('http://127.0.0.1:3030/diseases/influenza');
+    const publicReview = guest.getByRole('article').filter({ hasText: original });
+    await publicReview.locator('summary').filter({ hasText: '신고' }).click();
+    await publicReview.getByRole('combobox', { name: '신고 사유' }).selectOption('other');
+    await publicReview.getByRole('textbox', { name: '추가 설명 (선택)' }).fill('가상 신고 기능 확인');
+    await publicReview.getByRole('button', { name: '비공개로 신고 제출' }).click();
+    await expect(publicReview.getByRole('status')).toContainText('신고가 접수됐어요');
+    await guest.goto('http://127.0.0.1:3030/account#reports');
+    await expect(guest.locator('#reports')).toContainText('기타 · 접수');
+
+    const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const session = await client.auth.signInWithPassword({ email: reporter, password });
+    expect(session.error).toBeNull();
+    const results = await Promise.all([0, 1].map(() => client.rpc('buy_item', { p_id: randomUUID(), p_slug: 'nickname-change' })));
+    expect(results.filter(({ error }) => !error)).toHaveLength(1);
+    expect(results.find(({ error }) => error)?.error?.message).toBe('insufficient_points');
+    await deleteAccount(guest);
+  } finally { await guest.close(); }
+
+  await review.getByRole('link', { name: '수정', exact: true }).click();
+  await page.getByRole('textbox', { name: '경험 이야기' }).fill(edited);
+  await page.getByRole('checkbox', { name: /본인이 겪은 경험/ }).check();
+  await page.getByRole('button', { name: '수정 저장' }).click();
+  await expect(page.getByText(edited, { exact: true })).toBeVisible();
+
+  await page.goto('/shop');
+  await expect(page.getByRole('link', { name: '60 P' })).toBeVisible();
+  const item = page.getByRole('article').filter({ has: page.getByRole('heading', { name: '기록하는 사람' }) });
+  await item.getByText('구매 확인', { exact: true }).click();
+  await item.getByRole('button', { name: '구매하기' }).click();
+  await expect(item.getByText('보유 1개')).toBeVisible();
+  await page.goto('/diseases/influenza');
+  const written = page.getByRole('article').filter({ hasText: edited });
+  await written.locator('summary').filter({ hasText: '질병평 삭제' }).click();
+  await written.getByRole('checkbox').check();
+  await written.getByRole('button', { name: '질병평 삭제' }).click();
+  await expect(page.locator('.shop-price')).toHaveText('-20 P');
+  await page.goto('/diseases/influenza');
+  await expect(page.getByText(edited, { exact: true })).toHaveCount(0);
+
+  await page.goto('/account');
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await page.goto('/forgot-password');
+  await page.getByRole('textbox', { name: '이메일' }).fill(address);
+  await page.getByRole('button', { name: '재설정 이메일 보내기' }).click();
+  await openMail(page, request, address, 'recovery');
+  await expect(page.getByRole('heading', { name: '새 비밀번호 설정' })).toBeVisible();
+  await page.getByLabel('비밀번호', { exact: true }).fill(`${password}Rotated`);
+  await page.getByRole('button', { name: '새 비밀번호 설정' }).click();
+  await expect(page.getByRole('heading', { name: '내 계정' })).toBeVisible();
+  await deleteAccount(page);
+});
