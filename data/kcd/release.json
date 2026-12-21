@@ -1,0 +1,38 @@
+{
+  "version": "KCD-9",
+  "revision": "2025-12-23.3+hira-20260331",
+  "effective": "2026-01-01",
+  "checked": "2026-12-22",
+  "notice": "https://mods.go.kr/boardDownload.es?bid=107&list_no=437419&seq=1",
+  "board": "https://kssc.mods.go.kr:8443/ksscNew_web/kssc/common/CommonBoardList.do?gubun=2&strCategoryNameCode=003&strBbsId=kcdtnr&categoryMenu=011&top_menu=3&sub_menu=351",
+  "hira_notice": "https://www.hira.or.kr/rc/drug/insuadtcrtr/bbsView.do?brdBltNo=53051&brdScnBltNo=4&pgmid=HIRAA030069000400",
+  "sources": {
+    "kcd.xlsx": {
+      "publisher": "국가데이터처",
+      "title": "제9차 한국표준질병ㆍ사인분류 DB masterfile_251223",
+      "url": "https://kssc.mods.go.kr:8443/ksscNew_web/kssc/common/CommonBoardView.do?gubun=2&strCategoryNameCode=003&strBbsId=kcdtnr&categoryMenu=011&top_menu=3&sub_menu=351&nttId=1354",
+      "terms": "https://kssc.mods.go.kr:8443/ksscNew_web/kssc/common/copyright.do?gubun=1&top_menu=46&main_menu=759&sub_menu=0&sub2_menu=0",
+      "license": "KOGL-3",
+      "download": "https://kssc.mods.go.kr:8443/ksscNew_web/upload/%EC%A0%9C9%EC%B0%A8%20%ED%95%9C%EA%B5%AD%ED%91%9C%EC%A4%80%EC%A7%88%EB%B3%91%E3%86%8D%EC%82%AC%EC%9D%B8%EB%B6%84%EB%A5%98%20DB%20masterfile_251223_20251223031826.xlsx",
+      "sha256": "54507a122d0d6f0a66f399a0fb06e09232d3b0b05709f032b25c7b2b70aded27"
+    },
+    "hira.csv": {
+      "publisher": "건강보험심사평가원",
+      "title": "건강보험심사평가원_상병마스터_20260331",
+      "url": "https://www.data.go.kr/data/15067467/fileData.do",
+      "terms": "https://www.kogl.or.kr/info/licenseType1.do",
+      "license": "KOGL-1",
+      "download": "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000007767422&fileDetailSn=1",
+      "sha256": "9d3d5618153ca0c79f7b4ff99a5da575e4bf5371a477d63d6187cef0e94a0072"
+    }
+  },
+  "expected": {
+    "chapters": 22,
+    "blocks": 267,
+    "categories": 2084,
+    "headwords": 21571,
+    "morphology": 957,
+    "hira_unique": 44846,
+    "hira_rows": 78197
+  }
+}

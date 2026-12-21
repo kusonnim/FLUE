@@ -16,8 +16,9 @@ export const metadata = { title: '내 계정' };
 
 export default async function AccountPage() {
   await requireMember('/account');
-  const [account, catalog, items] = await Promise.all([memberData(), directory(), shop()]);
+  const [account, items] = await Promise.all([memberData(), shop()]);
   if (!account) throw new Error('Account unavailable');
+  const catalog = await directory(account.reviews.map((review) => review.condition_slug));
   return <div className="wrap narrow page stack account">
     <div className="account-summary"><PageIntro title="내 계정" /> <form action={signOut}><button className="button secondary small">로그아웃</button></form></div>
     {account.restriction && <p className="feedback error" role="status">{dateLabel(account.restriction)}까지 새 활동이 제한되어 있어요.</p>}

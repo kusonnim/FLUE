@@ -3,13 +3,21 @@ import { categories, causes, conditions, initialNotices, normalize, symptoms } f
 import { first, kinds, metrics, type Cause, type Condition, type Metric, type Notice, type Query, type Review, type Statistics } from '@/lib/model';
 import { db } from '@/lib/supabase';
 
-export const directory = cache(async () => {
+export async function directory(slugs: string[]): Promise<Condition[]> {
   const client = await db();
-  if (!client) return conditions;
-  const { data, error } = await client.from('condition_directory').select('*').order('slug');
-  if (error) throw new Error('Catalog unavailable');
-  return data as Condition[];
-});
+  if (!client) return conditions.filter((entry) => slugs.includes(entry.slug));
+  const items: Condition[] = [];
+  const selected = [...new Set(slugs)];
+  for (let start = 0; start < selected.length; start += 50) {
+    const { data, error } = await client.from('condition_directory').select('*').in('slug', selected.slice(start, start + 50));
+    if (error) throw new Error('Catalog unavailable');
+    items.push(...data as Condition[]);
+  }
+  return items;
+}
+
+export const condition = cache(async (slug: string) =>
+  /^[a-z0-9-]+$/.test(slug) ? (await directory([slug]))[0] : undefined);
 
 export const causeDirectory = cache(async () => {
   const client = await db();
@@ -30,7 +38,8 @@ export const symptomDirectory = cache(async () => {
 export async function search(query: Query) {
   const allCauses = await causeDirectory();
   const q = first(query.q).trim().slice(0, 100);
-  const category = categories.some(({ slug }) => slug === first(query.category)) ? first(query.category) : '';
+  const requestedCategory = first(query.category);
+  const category = requestedCategory === 'kcd' || categories.some(({ slug }) => slug === requestedCategory) ? requestedCategory : '';
   const kind = Object.hasOwn(kinds, first(query.kind)) ? first(query.kind) : '';
   const cause = allCauses.some(({ slug }) => slug === first(query.cause)) ? first(query.cause) : '';
   const min = [1, 5, 10].includes(Number(first(query.min))) ? Number(first(query.min)) : 0;

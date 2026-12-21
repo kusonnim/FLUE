@@ -6,7 +6,8 @@ import { directory, symptomDirectory } from '@/lib/queries';
 
 export const metadata = { title: '증상으로 찾기' };
 export default async function Symptoms() {
-  const [symptoms, conditions] = await Promise.all([symptomDirectory(), directory()]);
+  const symptoms = await symptomDirectory();
+  const conditions = await directory(symptoms.flatMap((item) => item.conditions));
   const Lab = symptomLabEnabled(process.env.NODE_ENV, process.env.FLUE_DEV_SYMPTOM_LAB) ? (await import('@/components/symptom-lab')).SymptomLab : null;
   return <div className="wrap page reading stack"><h1>증상으로 찾기</h1>
     <section className="urgent"><h2>응급 상황이라면</h2>

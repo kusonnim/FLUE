@@ -1,12 +1,9 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
+import { databaseConfig } from '@/lib/database-config';
 
-export function databaseConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  return url && key ? { url, key } : null;
-}
+export { databaseConfig };
 
 export const db = cache(async () => {
   const config = databaseConfig();

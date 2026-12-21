@@ -3,10 +3,11 @@ import { ChevronLeft, ChevronRight, Search, type LucideIcon } from 'lucide-react
 import { Average } from './stars';
 import { dateLabel, urlWith, type Condition, type Notice } from '@/lib/model';
 
-export function SearchBox({ value }: { value?: string }) {
+export function SearchBox({ value, classification = false }: { value?: string; classification?: boolean }) {
+  const label = classification ? '분류명 또는 KCD 코드' : '질병명, 별칭, 원인 또는 코드';
   return <div className="search-box">
     <Search size={21} aria-hidden />
-    <input aria-label="질병명, 별칭, 원인 또는 코드" name="q" defaultValue={value} placeholder="질병명, 별칭, 원인 또는 코드" maxLength={100} />
+    <input aria-label={label} name="q" defaultValue={value} placeholder={label} maxLength={100} />
     <button type="submit">검색</button>
   </div>;
 }
@@ -43,6 +44,7 @@ export function ConditionRow({ item }: { item: Condition }) {
   return <li className="condition-row">
     <div>
       <Link className="subject" href={`/diseases/${item.slug}`}>{item.name}</Link>
+      {item.code_system === 'KCD' && <small className="row-code"> {item.code}</small>}
       {item.causes.length > 0 && <div><CauseLinks item={item} /></div>}
     </div>
     <Average value={item.averages.overall} />

@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChartColumn, ChevronDown, PenLine } from 'lucide-react';
-import { directory, reviewFeed } from '@/lib/queries';
+import { condition, reviewFeed } from '@/lib/queries';
 import { bases, first, seasons, urlWith, type Query } from '@/lib/model';
+import { ClassificationDetails } from '@/components/classification';
 import { Charts } from '@/components/charts';
 import { ReviewCard, SourceLink } from '@/components/reviews';
 import { CauseLinks, Empty, Pagination } from '@/components/ui';
@@ -12,13 +13,13 @@ import { Average } from '@/components/stars';
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Query> };
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const item = (await directory()).find((entry) => entry.slug === slug);
+  const item = await condition(slug);
   return item ? { title: item.name, alternates: { canonical: new URL(`/diseases/${slug}`, process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').href } } : {};
 }
 
 export default async function Disease({ params, searchParams }: Props) {
-  const [{ slug }, query, catalog] = await Promise.all([params, searchParams, directory()]);
-  const item = catalog.find((entry) => entry.slug === slug);
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const item = await condition(slug);
   if (!item) notFound();
   const path = `/diseases/${slug}`;
   const requestedYear = Number(first(query.year));
@@ -43,18 +44,19 @@ export default async function Disease({ params, searchParams }: Props) {
         </div>
         <Link className="button primary" href={`${path}/review/new`}><PenLine size={16} aria-hidden />질병평 작성</Link>
       </header>
-      <section className="official" aria-labelledby="official-heading">
+      <ClassificationDetails slug={slug} />
+      {(item.code_system !== 'KCD' || item.overview || item.aliases.length > 0) && <section className="official" aria-labelledby="official-heading">
         <div className="source-line">
           <h2 id="official-heading">공공 건강정보</h2>
           <SourceLink url={item.source_url} date={item.checked_on} reviewed={Boolean(item.overview)} />
           {!item.source_url && !item.overview && <span>검토된 정보가 아직 없어요.</span>}
         </div>
-        {(item.overview || item.aliases.length > 0 || item.code) && <details>
+        {(item.overview || item.aliases.length > 0 || (item.code && item.code_system !== 'KCD')) && <details>
           <summary>상세 정보</summary>
-          <p>{[...item.aliases, item.code && [item.code_system, item.code_version, item.code].join(' ')].filter(Boolean).join(' · ')}</p>
+          <p>{[...item.aliases, item.code_system !== 'KCD' && item.code && [item.code_system, item.code_version, item.code].join(' ')].filter(Boolean).join(' · ')}</p>
           {item.overview && <p className="body-text">{item.overview}</p>}
         </details>}
-      </section>
+      </section>}
     </div>
     <section className="community" id="reviews">
       <div className="section-title">

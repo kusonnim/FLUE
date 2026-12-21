@@ -6,5 +6,7 @@ node_modules/
 next-env.d.ts
 playwright-report/
 test-results/
+.kcd/
+__pycache__/
 supabase/.temp/
 supabase/.branches/

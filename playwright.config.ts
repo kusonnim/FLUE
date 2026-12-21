@@ -8,7 +8,9 @@ if (memberFlows && !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(process.env
 
 export default defineConfig({
   testDir: './tests/browser',
-  testMatch: memberFlows ? '**/member.spec.ts' : '**/public.spec.ts',
+  testMatch: memberFlows
+    ? process.env.FLUE_E2E_KCD === '1' ? ['**/member.spec.ts', '**/kcd.spec.ts'] : '**/member.spec.ts'
+    : '**/public.spec.ts',
   reporter: 'list',
   expect: { timeout: memberFlows ? 20000 : 5000 },
   use: { baseURL, channel: process.env.FLUE_BROWSER_CHANNEL || undefined },

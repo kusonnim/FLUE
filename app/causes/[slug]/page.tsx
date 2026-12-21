@@ -1,16 +1,16 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
-import { causeDirectory, directory } from '@/lib/queries';
+import { causeDirectory, search } from '@/lib/queries';
 import { SourceLink } from '@/components/reviews';
 import { ConditionRow, Empty, SectionTitle } from '@/components/ui';
 import { urlWith } from '@/lib/model';
 
 export default async function CausePage({ params }: { params: Promise<{ slug: string }> }) {
-  const [{ slug }, causes, catalog] = await Promise.all([params, causeDirectory(), directory()]);
+  const [{ slug }, causes] = await Promise.all([params, causeDirectory()]);
   const cause = causes.find((entry) => entry.slug === slug);
   if (!cause) notFound();
-  const entries = catalog.filter((item) => item.causes.some((entry) => entry.slug === slug));
+  const { items: entries, total } = await search({ cause: slug });
   return (
     <div className="wrap page detail stack">
       <div className="detail-top">
@@ -26,7 +26,7 @@ export default async function CausePage({ params }: { params: Promise<{ slug: st
         <SourceLink url={cause.source_url} date={cause.checked_on} />
       </section>}
       <section>
-        <SectionTitle title="관련 질병" description={`${entries.length}개`} link={urlWith('/search', { cause: slug })} label="검색에서 보기" />
+        <SectionTitle title="관련 질병" description={`${total}개`} link={urlWith('/search', { cause: slug })} label="검색에서 보기" />
         {entries.length ? <ul className="condition-list">{entries.map((item) => <ConditionRow key={item.slug} item={item} />)}</ul> :
           <Empty title="공개된 관련 질병이 없어요." />}
       </section>

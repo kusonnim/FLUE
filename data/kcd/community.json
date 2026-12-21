@@ -1,0 +1,78 @@
+{
+  "version": "KCD-9",
+  "existing": {
+    "influenza": ["J10", "J11"],
+    "common-cold": ["J00"],
+    "viral-gastroenteritis": ["A08.4"],
+    "headache": ["R51"],
+    "urticaria": ["L50"],
+    "sprain": ["S93.4"],
+    "covid-19": ["U07.1", "U07.2"],
+    "cough": ["R05"],
+    "asthma": ["J45"],
+    "constipation": ["K59.0"],
+    "gerd": ["K21"],
+    "irritable-bowel-syndrome": ["K58"],
+    "atopic-dermatitis": ["L20"],
+    "eczema": ["L30.9"],
+    "acne": ["L70"],
+    "migraine": ["G43"],
+    "low-back-pain": ["M54.5"],
+    "dry-eye": ["H04.11"],
+    "epidemic-keratoconjunctivitis": ["B30.0"]
+  },
+  "unlinked": {
+    "allergic-conjunctivitis": "No verified one-to-one match for the general term. H10 covers other conjunctivitides and H10.1 specifies acute atopic conjunctivitis."
+  },
+  "categories": {
+    "respiratory": ["J01", "J02", "J03", "J12", "J13", "J14", "J18", "J20", "J21", "J32", "J33", "J36", "J40", "J43", "J44", "J47", "J61", "J65", "J80", "J81", "J90", "J93"],
+    "digestive": ["K02", "K20", "K25", "K26", "K27", "K35", "K36", "K40", "K41", "K42", "K44", "K50", "K51", "K61", "K73", "K80", "K81", "K85"],
+    "skin": ["L01", "L03", "L21", "L22", "L23", "L24", "L25", "L40", "L43", "L55", "L63", "L80", "L89"],
+    "pain": ["G20", "G30", "G35", "G40", "G41", "G61", "G80", "G91"],
+    "injury": ["M05", "M10", "M16", "M17", "M18", "M32", "M41", "M45", "M80", "M81", "M86"],
+    "eyes": ["H16", "H25", "H26", "H40"],
+    "kcd": ["A00", "A03", "A06", "A19", "A20", "A21", "A22", "A23", "A27", "A30", "A32", "A36", "A37", "A38", "A39", "A46", "A54", "A71", "A82", "A95", "A97",
+      "B01", "B02", "B05", "B06", "B15", "B16", "B26", "B27", "B35", "B37", "B50", "B58", "B86",
+      "C15", "C16", "C18", "C20", "C25", "C34", "C50", "C53", "C56", "C61", "C64", "C67", "C73",
+      "D25", "D50", "D51", "D52", "D56", "D66", "D67", "D86", "E05", "E06", "E10", "E11", "E14", "E24", "E55", "E66",
+      "F20", "F31", "F32", "F33", "F42", "I10", "I15", "I20", "I21", "I26", "I42", "I50", "I60", "I61", "I63", "I83",
+      "N10", "N17", "N18", "N30", "N40", "N80", "O14", "O15", "P22", "Q90"]
+  },
+  "specific": {
+    "digestive": ["A01.0", "A08.0", "A08.1", "A08.2", "K29.0", "K29.2", "K29.4", "K29.7", "K29.8", "K76.0"],
+    "respiratory": ["J04.0", "J04.1", "J30.0", "J30.1", "J30.2", "J30.3", "J30.4"],
+    "pain": ["G70.0", "G47.0", "G56.0"],
+    "skin": ["L28.0"],
+    "eyes": ["H00.0", "H00.1", "H52.0", "H52.1", "H52.2", "H52.4"],
+    "kcd": ["B18.1", "B18.2", "F41.0", "F41.1", "F43.1", "F51.0", "N20.0", "N20.1", "O24.4", "F90.0"]
+  },
+  "additionalLinks": {
+    "J45": ["J45.0", "J45.1", "J45.8", "J45.9"],
+    "K21": ["K21.0", "K21.9"],
+    "G43": ["G43.0", "G43.1", "G43.9"],
+    "E10": ["E10.9"],
+    "E11": ["E11.9"],
+    "C16": ["C16.9"],
+    "J11": ["J11.1"]
+  },
+  "searchOnly": {
+    "K35": { "alias": "맹장염", "source": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5318" }
+  },
+  "common": {
+    "C15": { "name": "식도암", "source": "https://cancer.go.kr/download.do?uuid=e27486d4-ebec-4617-ae0e-363e2f07453f.pdf#page=147" },
+    "C25": { "name": "췌장암", "source": "https://cancer.go.kr/download.do?uuid=e27486d4-ebec-4617-ae0e-363e2f07453f.pdf#page=147" },
+    "C34": { "name": "폐암", "source": "https://cancer.go.kr/download.do?uuid=e27486d4-ebec-4617-ae0e-363e2f07453f.pdf#page=147" },
+    "C53": { "name": "자궁경부암", "source": "https://cancer.go.kr/download.do?uuid=e27486d4-ebec-4617-ae0e-363e2f07453f.pdf#page=147" },
+    "C56": { "name": "난소암", "source": "https://cancer.go.kr/download.do?uuid=e27486d4-ebec-4617-ae0e-363e2f07453f.pdf#page=147" },
+    "C61": { "name": "전립선암", "source": "https://cancer.go.kr/download.do?uuid=e27486d4-ebec-4617-ae0e-363e2f07453f.pdf#page=147" },
+    "C67": { "name": "방광암", "source": "https://cancer.go.kr/download.do?uuid=e27486d4-ebec-4617-ae0e-363e2f07453f.pdf#page=147" },
+    "C73": { "name": "갑상선암", "source": "https://cancer.go.kr/download.do?uuid=e27486d4-ebec-4617-ae0e-363e2f07453f.pdf#page=147" },
+    "K02": { "name": "충치", "source": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6884" },
+    "J32": { "name": "만성 축농증", "source": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5703" },
+    "E10": { "name": "제1형 당뇨병", "source": "https://kdca.go.kr/bbs/kdca/45/308505/download.do#page=2" },
+    "I10": { "name": "고혈압", "source": "hira.csv" },
+    "C16": { "name": "위암", "source": "https://cancer.go.kr/download.do?uuid=2f85dee7-6b03-424c-a3da-3907987ca2e0.pdf" },
+    "C50": { "name": "유방암", "source": "https://cancer.go.kr/download.do?uuid=2f85dee7-6b03-424c-a3da-3907987ca2e0.pdf" },
+    "E11": { "name": "제2형 당뇨병", "source": "https://health.kdca.go.kr/healthinfo/biz/health/ntcnInfo/mediaRecsroom/wordDicary/wordDicaryView.do?word_dicary_sn=1213" }
+  }
+}

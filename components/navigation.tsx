@@ -12,7 +12,7 @@ const links = [
 
 export function Navigation() {
   const path = usePathname();
-  const inCatalog = path === '/' || /^\/(diseases|causes|reviews)\//.test(path);
+  const inCatalog = path === '/' || path === '/classification' || /^\/(diseases|causes|reviews)\//.test(path);
   return (
     <nav className="main-nav" aria-label="주 메뉴">
       {links.map(([href, label]) => {

@@ -6,7 +6,7 @@ import { ActionForm } from '@/components/action-form';
 import { Empty, PageIntro, SectionTitle } from '@/components/ui';
 import { memberData, requireMember } from '@/lib/member-data';
 import { dateLabel, first, publicSource, reportReasons, type Query } from '@/lib/model';
-import { directory, shopDefaults } from '@/lib/queries';
+import { search, shopDefaults } from '@/lib/queries';
 
 type StaffQueue = {
   moderate: boolean; edit: boolean;
@@ -31,13 +31,14 @@ function ReviewDecision({ report = false }: { report?: boolean }) {
 
 export default async function Admin({ searchParams }: { searchParams: Promise<Query> }) {
   const client = await requireMember('/admin');
-  const [{ data, error }, account, catalog, query] = await Promise.all([client.rpc('staff_queue'), memberData(), directory(), searchParams]);
+  const [{ data, error }, account, query] = await Promise.all([client.rpc('staff_queue'), memberData(), searchParams]);
   if (error?.code === '42501' || !account?.roles.length) notFound();
   if (error) throw new Error('Staff queue unavailable');
   const queue = data as StaffQueue;
   const admin = account.roles.includes('admin');
   const clinical = account.roles.includes('clinical_reviewer');
   const term = first(query.q).slice(0,100).toLowerCase();
+  const { items: catalog } = await search({ q: first(query.catalog) });
   const matches = (...values: string[]) => !term || values.some((value) => value.toLowerCase().includes(term));
   return <div className="wrap page stack admin"><PageIntro title="운영 도구" />
     <form className="filters" action="/admin"><label>대기열 검색<input name="q" defaultValue={term} maxLength={100} /></label><button className="button secondary small">검색</button><Link className="text-link" href="/admin">초기화</Link></form>
@@ -62,13 +63,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
         {queue.proposals.filter((item) => matches(item.name,item.detail)).map((item) => <details key={item.id}><summary>{item.name} · {item.kind}</summary><p>{item.aliases.join(', ')}</p><p>{item.detail}</p><a className="text-link" href={publicSource(item.source_url)} rel="noopener noreferrer">제안 근거 열기</a>
           <ActionForm action={staffAction} task="proposal" id={item.id}><label className="field">결정<select name="action"><option value="reject">반려</option><option value="approve">승인</option></select></label>{item.topic !== 'correction' && <label className="field">승인 시 공개 주소용 식별자<input name="slug" pattern="[a-z0-9\-]+" placeholder="예: common-cold" /></label>}<Reason /><button className="button primary small">제안 처리</button></ActionForm></details>)}
       </section>
-      <section className="panel padded stack"><h2>카탈로그 및 공지</h2><details><summary>질병 항목 공개 상태</summary><ActionForm action={staffAction} task="catalog"><label className="field">질병 항목 식별자<input name="slug" list="catalog-slugs" required /></label><datalist id="catalog-slugs">{catalog.map((item) => <option value={item.slug} key={item.slug}>{item.name}</option>)}</datalist><label className="field">공개 상태<select name="action"><option value="publish">공개</option><option value="unpublish">비공개</option></select></label><Reason /><button className="button primary small">변경 저장</button></ActionForm></details>
+      <section className="panel padded stack"><h2>카탈로그 및 공지</h2>
+        <form action="/admin" className="filters"><label>질병 항목 검색<input name="catalog" defaultValue={first(query.catalog)} maxLength={100} /></label><button className="button secondary small">검색</button></form>
+        <details><summary>질병 항목 공개 상태</summary><ActionForm action={staffAction} task="catalog"><label className="field">질병 항목 식별자<input name="slug" list="catalog-slugs" required /></label><datalist id="catalog-slugs">{catalog.map((item) => <option value={item.slug} key={item.slug}>{item.name}</option>)}</datalist><label className="field">공개 상태<select name="action"><option value="publish">공개</option><option value="unpublish">비공개</option></select></label><Reason /><button className="button primary small">변경 저장</button></ActionForm></details>
         <details><summary>공지 작성 또는 수정</summary><ActionForm action={staffAction} task="notice"><label className="field">주소용 식별자<input name="slug" pattern="[a-z0-9\-]+" required /></label><label className="field">제목<input name="title" minLength={3} maxLength={100} required /></label><label className="field">본문<textarea name="body" minLength={10} maxLength={5000} required /></label><label className="field">공개 상태<select name="action"><option value="draft">비공개 초안</option><option value="publish">공개</option></select></label><Reason /><button className="button primary small">공지 저장</button></ActionForm></details>
       </section>
     </>}
     {(queue.edit || clinical) && <section className="panel padded stack"><h2>건강정보 버전</h2>
       {!queue.health.some((version) => matches(version.condition_slug)) && <Empty title="표시할 버전이 없어요." />}
-      {queue.edit && <details><summary>건강정보 초안 작성</summary><ActionForm action={staffAction} task="health_draft"><label className="field">질병 항목<select name="slug" required>{catalog.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label><label className="field">본문<textarea name="body" required rows={5} /></label><label className="field">검토할 출처<input type="url" name="source" required /></label><Reason /><button className="button secondary small">검토용 초안 저장</button></ActionForm></details>}
+      {queue.edit && <details><summary>건강정보 초안 작성</summary><ActionForm action={staffAction} task="health_draft"><label className="field">질병 항목<input name="slug" list="catalog-slugs" required /></label><label className="field">본문<textarea name="body" required rows={5} /></label><label className="field">검토할 출처<input type="url" name="source" required /></label><Reason /><button className="button secondary small">검토용 초안 저장</button></ActionForm></details>}
       {queue.health.filter((version) => matches(version.condition_slug)).map((version) => <details key={version.id}><summary>{version.condition_slug} · 버전 {version.version} <span className="tag">{versionStates[version.state]}</span></summary><p className="body-text">{version.overview}</p><a className="text-link" href={publicSource(version.source_url)}>건강정보 출처</a>
         {clinical && version.state === 'draft' && <ActionForm task="health_review" action={staffAction} id={version.id}><Reason /><button className="button secondary small">임상 검토 완료</button></ActionForm>}
         {admin && (version.state === 'reviewed' || version.state === 'retired') && <ActionForm task="health_publish" action={staffAction} id={version.id}><Reason /><button className="button secondary small">이 버전 공개</button></ActionForm>}

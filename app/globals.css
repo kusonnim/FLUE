@@ -235,6 +235,43 @@ dialog::backdrop { background: rgb(24 37 35 / 32%); }
 .rail time { display: none; }
 .discover { margin-top: 18px; }
 .search-page form[role=search] { margin-block: 16px 22px; }
+.kcd-preview, .kcd-results { padding: 0; }
+.kcd-heading, .kcd-list li, .kcd-trail { display: flex; align-items: center; gap: 6px 14px; }
+.kcd-heading { justify-content: space-between; flex-wrap: wrap; }
+.kcd-heading a, .kcd-detail, .kcd-preview, .kcd-trail, .kcd-unit { font-size: 14px; }
+.kcd-trail { flex-wrap: wrap; margin-bottom: 12px; color: var(--muted); }
+.kcd-trail a + a::before { content: '›'; margin-right: 10px; color: var(--control); }
+.kcd-list li, .kcd-preview > summary, .kcd-current { padding-inline: var(--pad); }
+.kcd-list li + li, .kcd-preview .kcd-list, .kcd-detail, .kcd-branch { border-top: var(--rule); }
+.kcd-list li:hover { background: #f7fbfa; }
+.kcd-entry { display: grid; grid-template-columns: 86px 1fr auto; gap: 10px; align-items: center; flex: 1; padding-block: 11px; }
+.kcd-entry small { display: block; margin-top: 2px; line-height: 1.45; }
+.kcd-entry svg, .kcd-current p, .kcd-branch { color: var(--muted); }
+.kcd-code { color: var(--accent); font-weight: 600; letter-spacing: 0; }
+.kcd-current, .kcd-preview { margin-bottom: 18px; }
+.kcd-current { padding-block: 16px; }
+.kcd-current p { font-size: 14px; margin-block: 4px; }
+.kcd-current a { margin-top: 6px; }
+.kcd-preview > summary { padding-block: 10px; font-weight: 600; }
+.kcd-preview[open] > summary { margin: 0; }
+.kcd-preview > a { display: block; padding: 10px var(--pad); border-top: var(--rule); }
+.kcd-unit { max-width: 32%; }
+.kcd-credit { color: var(--muted); font-size: 12px; margin-top: 12px; }
+.kcd-credit a { text-decoration: underline; text-underline-offset: 2px; }
+.kcd-detail { padding-block: 6px; }
+.kcd-detail summary, .kcd-branch h3 { font-weight: 600; color: var(--ink); }
+.kcd-detail summary span { margin-left: 6px; color: var(--accent); }
+.kcd-branch { font-size: 13px; padding-block: 8px; }
+.kcd-branch h3, .kcd-branch ul, .kcd-branch > .text-link { margin-top: 6px; }
+.kcd-branch li a { display: inline-block; padding-block: 3px; }
+.row-code { margin-left: 4px; }
+@media (max-width: 620px) {
+  .kcd-entry { grid-template-columns: 1fr auto; gap: 2px 6px; padding-block: 9px; font-size: 14px; }
+  .kcd-entry .kcd-code { font-size: 12px; }
+  .kcd-entry svg { grid-column: 2; grid-row: 1 / 3; }
+  .kcd-list li { display: block; }
+  .kcd-unit { max-width: 100%; margin-bottom: 10px; }
+}
 .search-page .section-title, .detail section:not(.panel) > .section-title { margin-bottom: 10px; }
 .condition-list { display: grid; gap: 9px; }
 .condition-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 92px; gap: 6px 18px; align-items: center; padding: 15px var(--pad); }

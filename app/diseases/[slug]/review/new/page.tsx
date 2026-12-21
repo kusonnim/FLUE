@@ -4,14 +4,13 @@ import { notFound, redirect } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { ReviewForm } from '@/components/review-form';
 import { urlWith } from '@/lib/model';
-import { directory, symptomDirectory } from '@/lib/queries';
+import { condition, symptomDirectory } from '@/lib/queries';
 import { currentUser } from '@/lib/supabase';
 
 export const metadata = { title: '질병평 작성' };
 export default async function NewReview({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [catalog, symptoms, user] = await Promise.all([directory(), symptomDirectory(), currentUser()]);
-  const item = catalog.find((entry) => entry.slug === slug);
+  const [item, symptoms, user] = await Promise.all([condition(slug), symptomDirectory(), currentUser()]);
   if (!item) notFound();
   if (!user) redirect(urlWith('/login', { next: `/diseases/${slug}/review/new` }));
   return (

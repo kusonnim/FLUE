@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChartNoAxesColumnIncreasing, ChevronRight, Compass, Megaphone, MessagesSquare } from 'lucide-react';
 import { categories } from '@/lib/catalog';
-import { directory, notices, ranking, reviewFeed } from '@/lib/queries';
+import { directory, notices, ranking, reviewFeed, search } from '@/lib/queries';
 import { first, metrics, urlWith, type Query } from '@/lib/model';
 import { ConditionRow, Empty, NoticeList, SearchBox, SectionTitle } from '@/components/ui';
 import { ReviewCard } from '@/components/reviews';
@@ -9,11 +9,14 @@ import { Average } from '@/components/stars';
 import { Options } from '@/components/controls';
 
 export default async function Home({ searchParams }: { searchParams: Promise<Query> }) {
-  const [items, announcements, feed, query] = await Promise.all([directory(), notices(), reviewFeed(), searchParams]);
+  const query = await searchParams;
   const selected = metrics.find(({ key }) => key === first(query.metric)) ?? metrics[0];
-  const ranked = ranking(items, selected.key);
-  const featured = ['influenza', 'common-cold', 'viral-gastroenteritis', 'headache', 'urticaria', 'sprain']
-    .map((slug) => items.find((item) => item.slug === slug)).filter((item) => item !== undefined);
+  const slugs = ['influenza', 'common-cold', 'viral-gastroenteritis', 'headache', 'urticaria', 'sprain'];
+  const [items, announcements, feed, top] = await Promise.all([
+    directory(slugs), notices(), reviewFeed(), search({ min: '5', sort: selected.key }),
+  ]);
+  const ranked = ranking(top.items, selected.key);
+  const featured = slugs.map((slug) => items.find((item) => item.slug === slug)).filter((item) => item !== undefined);
   return <div className="wrap home">
     <header className="search-band">
       <h1 className="sr-only">질병 검색</h1>
