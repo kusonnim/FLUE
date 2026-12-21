@@ -16,7 +16,7 @@ export function AuthPage({ mode, query = {} }: { mode: keyof typeof modes; query
         <ActionForm action={authAction}>
           <input type="hidden" name="mode" value={mode} /><input type="hidden" name="next" value={next} />
           {mode !== 'update' && <label className="field">이메일<input type="email" name="email" autoComplete="email" required maxLength={254} /></label>}
-          {mode !== 'forgot' && <label className="field">비밀번호<input type="password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'login' ? 1 : 10} required /></label>}
+          {mode !== 'forgot' && <label className="field">비밀번호<input type="password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder={mode === 'login' ? undefined : '10자 이상'} minLength={mode === 'login' ? 1 : 10} required /></label>}
           {mode === 'signup' && <label className="check"><input type="checkbox" name="agree" required /><span><Link className="text-link" href="/policies">이용약관과 개인정보 안내</Link>를 확인했습니다.</span></label>}
           <button className="button primary">{mode === 'forgot' ? '재설정 이메일 보내기' : modes[mode]}</button>
         </ActionForm>}

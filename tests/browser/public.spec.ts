@@ -8,7 +8,7 @@ async function capture(page: Page, name: string, project: string) {
 
 test('catalog discovery, aliases, detail, and guest write redirect', async ({ page }, info) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '어떤 질병을 찾고 있나요?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '질병 검색' })).toBeVisible();
   await capture(page, 'home', info.project.name);
   await page.getByRole('textbox', { name: '질병명, 별칭, 원인 또는 코드' }).fill('독 감');
   await page.getByRole('button', { name: '검색', exact: true }).click();
@@ -18,6 +18,8 @@ test('catalog discovery, aliases, detail, and guest write redirect', async ({ pa
   await expect(page.getByRole('link', { name: '질병관리청 국가건강정보포털' })).toHaveAttribute('href', /cntnts_sn=5232/);
   await expect(page.getByRole('heading', { name: '경험 통계' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '질병평', exact: true })).toBeVisible();
+  await expect(page.locator('.chart-grid')).toHaveCount(0);
+  await expect(page.getByText('아직 공개된 질병평이 없어요.')).toBeVisible();
   await capture(page, 'detail', info.project.name);
   await page.getByRole('link', { name: '인플루엔자 바이러스', exact: true }).click();
   await expect(page.getByRole('heading', { name: '관련 질병' })).toBeVisible();
@@ -43,14 +45,10 @@ test('filtering, pagination and empty search', async ({ page }, info) => {
 
 test('public symptom index, store, notices, and viewport width', async ({ page }, info) => {
   await page.goto('/');
-  if (info.project.name === 'mobile') {
-    await page.getByLabel('주 메뉴 열기').click();
-    await expect(page.getByRole('navigation', { name: '모바일 주 메뉴' })).toBeVisible();
-    await page.getByRole('navigation', { name: '모바일 주 메뉴' }).getByRole('link', { name: '증상으로 찾기' }).click();
-    await expect(page.getByRole('navigation', { name: '모바일 주 메뉴' })).not.toBeVisible();
-  } else {
-    await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('link', { name: '증상으로 찾기', exact: true }).click();
-  }
+  const menu = page.getByRole('navigation', { name: '주 메뉴', exact: true });
+  await expect(menu.getByRole('link')).toHaveCount(4);
+  await menu.getByRole('link', { name: '증상으로 찾기', exact: true }).click();
+  await expect(menu.getByRole('link', { name: '증상으로 찾기' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: '응급 상황이라면' })).toBeVisible();
   await expect(page.getByRole('link', { name: '119에 전화하세요' })).toHaveAttribute('href', 'tel:119');
   await expect(page.getByRole('heading', { name: '개발용 규칙 실험실' })).toHaveCount(0);

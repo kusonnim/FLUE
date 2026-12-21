@@ -18,6 +18,7 @@ type StaffQueue = {
   audit: { id: string; action: string; target: string; reason: string; created_at: string }[];
 };
 const reviewChoices = { hide: '숨기기', remove: '내리기', restore: '복원하기', warn: '작성자 경고', restrict: '작성자 활동 제한' };
+const reviewStates: Record<string, string> = { published: '공개', hidden: '숨김', removed: '내려감', deleted: '삭제' };
 const versionStates: Record<string,string> = { draft: '초안', reviewed: '검토 완료', published: '공개', retired: '이전 버전' };
 export const metadata = { title: '운영 도구', robots: { index: false } };
 
@@ -38,19 +39,19 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
   const clinical = account.roles.includes('clinical_reviewer');
   const term = first(query.q).slice(0,100).toLowerCase();
   const matches = (...values: string[]) => !term || values.some((value) => value.toLowerCase().includes(term));
-  return <div className="wrap narrow page stack"><PageIntro title="운영 도구" description="담당 권한에 해당하는 요청과 공개 상태를 관리해요." />
+  return <div className="wrap page stack admin"><PageIntro title="운영 도구" description="담당 권한에 해당하는 요청과 공개 상태를 관리해요." />
     <form className="filters" action="/admin"><label>대기열 검색<input name="q" defaultValue={term} maxLength={100} /></label><button className="button secondary small">검색</button><Link className="text-link" href="/admin">초기화</Link></form>
     {queue.moderate && <>
       <section className="panel padded stack"><SectionTitle title="신고 대기열" />
         {!queue.reports.some((report) => matches(report.condition_slug, report.reason, report.review_id,report.detail)) && <Empty title="표시할 신고가 없어요." />}
-        {queue.reports.filter((report) => matches(report.condition_slug, report.reason, report.review_id,report.detail)).map((report) => <details key={report.id}><summary><strong>{reportReasons[report.reason]}</strong> · {report.condition_slug}</summary>
+        {queue.reports.filter((report) => matches(report.condition_slug, report.reason, report.review_id,report.detail)).map((report) => <details key={report.id}><summary><strong>{reportReasons[report.reason]}</strong> · {report.condition_slug} <span className="tag">{reviewStates[report.review_state] ?? report.review_state}</span></summary>
           <p className="body-text">{report.detail}</p><blockquote className="body-text">{report.review_body}</blockquote><p className="muted">질병평 ID · {report.review_id}</p>
           <ActionForm action={staffAction} task="report" id={report.id}><ReviewDecision report /><button className="button primary small">신고 처리</button></ActionForm>
         </details>)}
         <details><summary>질병평 ID로 직접 조치</summary><ActionForm action={staffAction} task="review"><label className="field">질병평 ID<input name="id" required /></label><ReviewDecision /><button className="button primary small">조치 적용</button></ActionForm></details>
       </section>
       <section className="panel padded stack"><h2>이의 제기</h2>{!queue.appeals.some((item) => matches(item.review_id,item.reason)) && <Empty title="표시할 이의 제기가 없어요." />}
-        {queue.appeals.filter((item) => matches(item.review_id,item.reason)).map((item) => <details key={item.id}><summary>{item.reason}</summary><p className="body-text">{item.body}</p><ActionForm action={staffAction} task="appeal" id={item.id}><label className="field">결정<select name="action"><option value="reject">반려</option><option value="accept">수용</option></select></label><Reason /><button className="button primary small">이의 제기 처리</button></ActionForm></details>)}
+        {queue.appeals.filter((item) => matches(item.review_id,item.reason)).map((item) => <details key={item.id}><summary>{item.reason} <span className="tag">{reviewStates[item.review_state] ?? item.review_state}</span></summary><p className="body-text">{item.body}</p><ActionForm action={staffAction} task="appeal" id={item.id}><label className="field">결정<select name="action"><option value="reject">반려</option><option value="accept">수용</option></select></label><Reason /><button className="button primary small">이의 제기 처리</button></ActionForm></details>)}
       </section>
       <section className="panel padded stack"><h2>비공개 문의</h2>{!queue.inquiries.some((item) => matches(item.title,item.body)) && <Empty title="표시할 비공개 문의가 없어요." />}
         {queue.inquiries.filter((item) => matches(item.title,item.body)).map((item) => <details key={item.id}><summary>{item.title}</summary><p className="body-text">{item.body}</p><ActionForm action={staffAction} task="inquiry" id={item.id}><Reason label="비공개 답변" /><button className="button primary small">답변 등록</button></ActionForm></details>)}
@@ -66,8 +67,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
       </section>
     </>}
     {(queue.edit || clinical) && <section className="panel padded stack"><h2>건강정보 버전</h2>
+      {!queue.health.some((version) => matches(version.condition_slug)) && <Empty title="표시할 버전이 없어요." />}
       {queue.edit && <details><summary>건강정보 초안 작성</summary><ActionForm action={staffAction} task="health_draft"><label className="field">질병 항목<select name="slug" required>{catalog.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label><label className="field">본문<textarea name="body" required rows={5} /></label><label className="field">검토할 출처<input type="url" name="source" required /></label><Reason /><button className="button secondary small">검토용 초안 저장</button></ActionForm></details>}
-      {queue.health.filter((version) => matches(version.condition_slug)).map((version) => <details key={version.id}><summary>{version.condition_slug} · 버전 {version.version} · {versionStates[version.state]}</summary><p className="body-text">{version.overview}</p><a className="text-link" href={publicSource(version.source_url)}>건강정보 출처</a>
+      {queue.health.filter((version) => matches(version.condition_slug)).map((version) => <details key={version.id}><summary>{version.condition_slug} · 버전 {version.version} <span className="tag">{versionStates[version.state]}</span></summary><p className="body-text">{version.overview}</p><a className="text-link" href={publicSource(version.source_url)}>건강정보 출처</a>
         {clinical && version.state === 'draft' && <ActionForm task="health_review" action={staffAction} id={version.id}><Reason /><button className="button secondary small">임상 검토 완료</button></ActionForm>}
         {admin && (version.state === 'reviewed' || version.state === 'retired') && <ActionForm task="health_publish" action={staffAction} id={version.id}><Reason /><button className="button secondary small">이 버전 공개</button></ActionForm>}
       </details>)}

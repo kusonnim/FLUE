@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
-const mailpit = 'http://127.0.0.1:54324';
+const mailpit = process.env.FLUE_E2E_MAILPIT ?? 'http://127.0.0.1:54324';
+if (!/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(mailpit)) throw new Error('Expected a loopback Mailpit URL.');
 const password = 'ExampleLocalTest-71!';
 
 async function openMail(page: Page, request: APIRequestContext, address: string, type: string) {
@@ -54,8 +55,19 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   const edited = `${original} 수정 결과도 공개 목록에 반영됩니다.`;
 
   await page.goto('/diseases/influenza/review/new');
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '질병평 공개' }).click();
+  await expect(page.locator('.rating-row .field-error')).toHaveCount(5);
+  await expect(page.locator('input[name="overall"]').first()).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('input[name="overall"][value="2"]')).toBeChecked();
+  const symptom = page.locator('input[name="symptoms"]').first();
+  await symptom.focus();
+  await page.keyboard.press('Space');
+  await expect(symptom).toBeChecked();
   await page.getByRole('combobox', { name: '확인 방식' }).selectOption('lab');
-  await page.locator('input[name="overall"][value="2"]').check();
   await page.locator('input[name="pain"][value="4"]').check();
   await page.locator('input[name="disruption"][value="3"]').check();
   await page.locator('input[name="recovery"][value="na"]').check();
@@ -69,9 +81,8 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   const review = page.getByRole('article').filter({ hasText: original });
   await expect(review).toBeVisible();
   await expect(page.getByRole('table', { name: '통증·불편감 1점부터 5점까지 응답 수' })).toBeVisible();
-  if (info.project.name === 'mobile') {
-    await expect(page.locator('.chart-grid')).toHaveCSS('grid-template-columns', /^\d+(?:\.\d+)?px$/);
-  }
+  const columns = await page.locator('.chart-grid').evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+  expect(columns).toBe(info.project.name === 'mobile' ? 2 : 5);
 
   const guest = await browser.newPage({ viewport: page.viewportSize() ?? undefined });
   try {
@@ -126,6 +137,14 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
 
   await page.goto('/account');
   await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByRole('link', { name: '로그인', exact: true })).toBeVisible();
+  await page.goto('/login');
+  await page.getByLabel('이메일', { exact: true }).fill(address);
+  await page.getByLabel('비밀번호', { exact: true }).fill(password);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '내 계정' })).toBeVisible();
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByRole('link', { name: '로그인', exact: true })).toBeVisible();
   await page.goto('/forgot-password');
   await page.getByRole('textbox', { name: '이메일' }).fill(address);
   await page.getByRole('button', { name: '재설정 이메일 보내기' }).click();
@@ -135,4 +154,21 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   await page.getByRole('button', { name: '새 비밀번호 설정' }).click();
   await expect(page.getByRole('heading', { name: '내 계정' })).toBeVisible();
   await deleteAccount(page);
+});
+
+test('signup feedback stays inline and restores focus to invalid fields', async ({ page }) => {
+  await page.goto('/signup');
+  const email = page.locator('input[name=email]');
+  await email.fill('invalid');
+  await page.locator('input[name=password]').fill('short');
+  await page.getByRole('button', { name: '회원가입' }).click();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  const summary = page.locator('form').getByRole('alert');
+  await expect(summary).toContainText('3개');
+  await expect(page.locator('.field-error')).toHaveCount(3);
+  await email.fill('qa@example.com');
+  await expect(email).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(summary).toContainText('2개');
+  await expect(page.locator('input[name=password]')).toHaveValue('short');
 });

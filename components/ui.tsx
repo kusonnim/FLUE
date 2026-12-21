@@ -1,20 +1,27 @@
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { categoryName } from '@/lib/catalog';
 import { dateLabel, kinds, score, urlWith, type Condition, type Notice } from '@/lib/model';
 
-export function SearchBox({ value = '' }: { value?: string }) {
-  return <form className="search-box" action="/search" role="search">
-    <Search size={22} aria-hidden="true" />
-    <input aria-label="질병명, 별칭, 원인 또는 코드" name="q" defaultValue={value} placeholder="질병명, 별칭, 원인 또는 코드로 검색" maxLength={100} />
-    <button className="button primary" type="submit">검색 <ArrowRight size={17} /></button>
-  </form>;
+export function SearchBox({ value, home = false }: { value?: string; home?: boolean }) {
+  return (
+    <div className="search-box">
+      {!home && <h1>질병 검색</h1>}
+      <input aria-label="질병명, 별칭, 원인 또는 코드" name="q" defaultValue={value} placeholder="질병명, 별칭, 원인 또는 코드로 검색" maxLength={100} />
+      <button className="button primary" type="submit">검색</button>
+      {home && <Link className="button secondary" href="/symptoms">증상으로 찾기 <ChevronRight size={15} /></Link>}
+    </div>
+  );
 }
 
 export function SectionTitle({ title, description, link, label }: { title: string; description?: string; link?: string; label?: string }) {
-  return <div className="section-title"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>
-    {link && <Link className="text-link" href={link}>{label ?? '전체 보기'} <ChevronRight size={16} /></Link>}
-  </div>;
+  return (
+    <div className="section-title">
+      <h2>{title}</h2>
+      {description && <span className="meta">{description}</span>}
+      {link && <Link className="text-link" href={link}>{label ?? '전체 보기'} <ChevronRight size={14} /></Link>}
+    </div>
+  );
 }
 
 export function PageIntro({ title, description }: { title: string; description?: string }) {
@@ -22,24 +29,53 @@ export function PageIntro({ title, description }: { title: string; description?:
 }
 
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
-  return <div className="empty"><strong>{title}</strong>{children && <div>{children}</div>}</div>;
+  return <div className="empty"><span>{title}</span>{children}</div>;
 }
 
-export function ConditionRow({ item, compact = false }: { item: Condition; compact?: boolean }) {
-  return <li className="condition-row">
-    <div className="condition-identity">
-      <span className={`category-tag ${item.category}`}>{categoryName(item.category)}</span>
-      <div className="condition-title"><Link href={`/diseases/${item.slug}`}>{item.name}</Link>{!compact && <span className="muted">{kinds[item.kind]}</span>}</div>
-      {!compact && <p className="condition-meta">{[item.aliases.join(' · '), item.code && [item.code_system, item.code_version, item.code].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p>}
-    </div>
-    <div className="condition-cause">{item.causes.length ? item.causes.map((cause) => <Link key={cause.slug} href={`/causes/${cause.slug}`}>{cause.name}<ArrowUpRight size={13} /></Link>) : <span>원인 다양·미상</span>}</div>
-    <div className="condition-score">{item.review_count ? <strong>{score(item.averages.overall)} <small>/ 5</small></strong> : <span>평가 없음</span>}<small>질병평 {item.review_count}개</small></div>
-    <Link aria-label={`${item.name} 상세 보기`} className="row-arrow" href={`/diseases/${item.slug}`}><ChevronRight size={17} /></Link>
-  </li>;
+export function CauseLinks({ item }: { item: Condition }) {
+  return item.causes.length ? (
+    <span className="cause-links">
+      {item.causes.map((cause) => <Link key={cause.slug} href={`/causes/${cause.slug}`}>{cause.name}</Link>)}
+    </span>
+  ) : <span className="muted">원인 다양·미상</span>;
+}
+
+export function ConditionRow({ item }: { item: Condition }) {
+  const code = [item.code_system, item.code_version, item.code].filter(Boolean).join(' ');
+  return (
+    <li className="condition-row">
+      <div>
+        <div className="condition-title">
+          <Link href={`/diseases/${item.slug}`}>{item.name}</Link>
+          <span className="tag">{categoryName(item.category)}</span>
+          <span className="meta">{kinds[item.kind]}</span>
+        </div>
+        <div className="meta">{[...item.aliases, code].filter(Boolean).join(' · ')}</div>
+      </div>
+      <div className="condition-cause"><CauseLinks item={item} /></div>
+      <div className="condition-score">
+        {item.review_count
+          ? <span><span className="sr-only">만족도 </span><strong>{score(item.averages.overall)}</strong> / 5</span>
+          : <span>평가 없음</span>}
+        <span>질병평 {item.review_count}개</span>
+      </div>
+    </li>
+  );
 }
 
 export function NoticeList({ items }: { items: Notice[] }) {
-  return items.length ? <ul className="notice-list">{items.map((item) => <li key={item.slug}><Link href={`/support/notices/${item.slug}`}><span>{item.title}</span><time dateTime={item.published_at}>{dateLabel(item.published_at)}</time></Link></li>)}</ul> : <Empty title="등록된 공지가 없어요." />;
+  return items.length ? (
+    <ul className="notice-list">
+      {items.map((item) => (
+        <li key={item.slug}>
+          <Link href={`/support/notices/${item.slug}`}>
+            <span>{item.title}</span>
+            <time dateTime={item.published_at}>{dateLabel(item.published_at)}</time>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  ) : <Empty title="등록된 공지가 없어요." />;
 }
 
 export function Pagination({ path, params, page, total, size }: { path: string; params: Record<string, string | number | undefined>; page: number; total: number; size: number }) {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { PageIntro } from '@/components/ui';
+import { ChevronLeft } from 'lucide-react';
 import { ReviewForm } from '@/components/review-form';
 import { urlWith } from '@/lib/model';
 import { directory, symptomDirectory } from '@/lib/queries';
@@ -14,5 +14,11 @@ export default async function NewReview({ params }: { params: Promise<{ slug: st
   const item = catalog.find((entry) => entry.slug === slug);
   if (!item) notFound();
   if (!user) redirect(urlWith('/login', { next: `/diseases/${slug}/review/new` }));
-  return <div className="wrap narrow page"><Link className="text-link" href={`/diseases/${slug}`}>{item.name} 상세로 돌아가기</Link><PageIntro title="질병평 작성" description={`경험한 항목 · ${item.name}`} /><div className="panel padded"><ReviewForm id={randomUUID()} item={item} symptoms={symptoms} /></div></div>;
+  return (
+    <div className="wrap narrow page">
+      <Link className="text-link back-link" href={`/diseases/${item.slug}`}><ChevronLeft size={14} /> {item.name} 상세로 돌아가기</Link>
+      <h1>질병평 작성</h1>
+      <ReviewForm id={randomUUID()} item={item} symptoms={symptoms} />
+    </div>
+  );
 }

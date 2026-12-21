@@ -18,7 +18,7 @@ export default async function AccountPage() {
   await requireMember('/account');
   const [account, catalog, items] = await Promise.all([memberData(), directory(), shop()]);
   if (!account) throw new Error('Account unavailable');
-  return <div className="wrap narrow page stack">
+  return <div className="wrap narrow page stack account">
     <div className="account-summary"><PageIntro title="내 계정" /> <form action={signOut}><button className="button secondary small">로그아웃</button></form></div>
     {account.restriction && <p className="feedback error" role="status">{dateLabel(account.restriction)}까지 새 활동이 제한되어 있어요.</p>}
     <nav className="chips" aria-label="내 계정 메뉴">{[['profile','공개 프로필'],['reviews','내 질병평'],['points','포인트'],['reports','신고와 이의 제기'],['proposals','제안'],['inquiries','문의']].map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}{account.roles.length > 0 && <Link href="/admin">운영 도구</Link>}</nav>
@@ -34,6 +34,11 @@ export default async function AccountPage() {
         <details><summary className="text-link">질병평 삭제</summary><ActionForm task="delete_review" id={review.id}><label className="check"><input type="checkbox" name="confirm" required />이 질병평을 삭제합니다.</label><button className="button danger small">삭제 확인</button></ActionForm></details></li>)}</ul> : <Empty title="작성한 질병평이 없어요." />}
     </section>
     <section className="panel padded" id="points"><SectionTitle title="포인트 내역" link="/shop" label="포인트샵" /><p className="shop-price">{account.balance.toLocaleString('ko-KR')} P</p>
+      {items.some((item) => account.entitlements[item.slug] > 0) && <div className="inventory">
+        <h3>보유 상품</h3>
+        {items.filter((item) => account.entitlements[item.slug] > 0).map((item) =>
+          <span key={item.slug}>{item.name} {account.entitlements[item.slug]}개</span>)}
+      </div>}
       <ul className="plain-list">{account.ledger.map((entry) => <li key={entry.event_key} className="account-summary"><span>{events[entry.event]} <small className="muted">{dateLabel(entry.created_at)}</small></span><strong>{entry.amount > 0 ? '+' : ''}{entry.amount} P</strong></li>)}</ul>
     </section>
     <section className="panel padded" id="reports"><SectionTitle title="신고와 이의 제기" />

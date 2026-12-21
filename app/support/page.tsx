@@ -16,9 +16,9 @@ export default async function Support() {
   const [user, announcements] = await Promise.all([currentUser(), notices()]);
   const contact = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
   return <div className="wrap narrow page stack"><PageIntro title="헬프센터" description="FLUE 이용과 계정, 질병평 운영에 관한 도움을 받을 수 있어요." />
-    <section id="notices" className="panel padded"><SectionTitle title="공지사항" /><NoticeList items={announcements} /></section>
-    <section className="panel padded stack"><h2>자주 묻는 질문</h2>{faq.map(([question, answer]) => <details key={question}><summary><strong>{question}</strong></summary><p className="muted">{answer}</p></details>)}</section>
-    <section id="contact" className="panel padded stack"><h2>서비스 문의</h2><p className="muted">문의는 서비스 운영팀이 받습니다. 연락처나 진료 문서를 문의 본문에 넣지 마세요.</p>
+    <section id="notices" className="panel"><SectionTitle title="공지사항" /><NoticeList items={announcements} /></section>
+    <section className="panel accordion"><SectionTitle title="자주 묻는 질문" />{faq.map(([question, answer]) => <details key={question}><summary><strong>{question}</strong></summary><p className="muted">{answer}</p></details>)}</section>
+    <section id="contact" className="panel padded info-block"><h2>서비스 문의</h2><p className="muted">문의는 서비스 운영팀이 받습니다. 연락처나 진료 문서를 문의 본문에 넣지 마세요.</p>
       {contact ? <p>회원과 비회원의 개인정보·권리 문의 <a className="text-link" href={`mailto:${contact}`}>{contact}</a></p> : <p className="muted">개인정보·권리 문의용 공개 이메일은 운영 환경에서 안내됩니다.</p>}
       {user ? <ActionForm task="inquiry"><label className="field">제목<input name="title" minLength={3} maxLength={100} required /></label><label className="field">문의 내용<textarea name="body" minLength={10} maxLength={2000} rows={5} required /></label><button className="button primary">비공개로 문의 제출</button></ActionForm> : <Link className="text-link" href={urlWith('/login', { next: '/support#contact' })}>로그인 후 서비스 문의</Link>}
       {user && <Link className="text-link" href="/account#inquiries">내 문의와 답변 보기</Link>}
