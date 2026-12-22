@@ -1,16 +1,23 @@
 'use client';
 
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+
+// A filter submission loads a fresh document. Its server-rendered dialog
+// buttons cannot handle clicks until React attaches the event handlers.
+const subscribe = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
 
 export function Dialog({ title, trigger, children, className = 'tool-button', onDismiss }: {
   title: string; trigger: ReactNode; children: ReactNode; className?: string; onDismiss?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" className={className} aria-haspopup="dialog" aria-controls={id} onClick={() => {
+    <button type="button" className={className} disabled={!ready} aria-haspopup="dialog" aria-controls={id} onClick={() => {
       setOpen(true);
       ref.current?.showModal();
     }}>{trigger}</button>

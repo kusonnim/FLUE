@@ -44,19 +44,43 @@ The main sheet has 21,571 flagged headings, ten additional titled ranges and one
 
 All 44,846 distinct HIRA codes are accounted for. Of 78,197 CSV rows, 33,351 repeat a code. Additional names are indexed as terms with two identical repeated name pairs deduplicated. All 957 morphology identifiers remain in a separate navigation root. FLUE never infers a primary tumor site or diagnosis from morphology.
 
-**Review policy.** On the original catalog, 20 entries remain and 202 are added, for 222 reviewable pages. The explicit policy selects 165 three-character units and 37 narrower units. For example J30.0 and J30.1 have separate pages. No prefix rule rolls reviews up to a parent. There are 236 code links, including 21 links to 19 original pages and 13 individually selected secondary codes. The original allergic conjunctivitis page remains available without a forced code match. This editorial selection is not a clinical validation of equivalence. Detailed records always remain discoverable even without an approved community mapping.
+## Review eligibility
 
-| Reason for no direct review link | Rows |
+The original release used a short list of 202 selected units alongside FLUE's 20 original pages. The `+community.2` revision evaluates the entire pinned classification. On a seeded database with all original pages published, **5,742 pages** are reviewable, including four original symptom pages. FLUE’s type filters now show 3,548 diseases, 997 conditions, 1,193 injuries and 4 symptoms. An upgrade from the first release adds 5,520 pages. The original allergic conjunctivitis page retains its URL without a forced code match.
+
+| Review units | Pages |
+| --- | ---: |
+| Original FLUE entries | 20 |
+| KCD categories | 575 |
+| KCD subcategories | 4,868 |
+| KCD five-character details | 279 |
+
+13,385 codes link to a review page. There are 5,743 direct mappings and 7,642 more specific codes leading to the same community. Influenza and COVID-19 each have two direct codes, and one original page has no code. All official labels remain unchanged. A page title includes a code where two distinct diagnoses would otherwise have the same Korean or normalized title, for example K83.1 and Q44.2.
+
+[The community policy](community.json) is an editorial grouping for self-reported experiences. It has not undergone individual clinical adjudication. A FLUE page does not establish diagnostic equivalence, medical advice or claims eligibility.
+
+1. The importer excludes reference headings, morphology, activities, external causes, Z encounters and status codes, KCD asterisk manifestations and HIRA codes marked ineligible as a primary diagnosis. Exclusions apply before existing links and propagate to child codes. R findings do not open new pages. R05 and R51 retain their original symptom pages.
+2. U codes require explicit assignment. U04 and U04.9, U07.0–U07.2, U10 and U10.9, and the named Korean medicine disease codes U86.0–U86.9 and U87.0–U87.8 are eligible. History, supplementary post-COVID attribution, vaccination, resistance, pattern and recurrence codes remain reference-only.
+3. Eligible A–Q diagnoses and S–T injuries, poisonings and complications are considered throughout the tree. The `exclude` lists remove care and delivery context, outcome codes, attribution and extent modifiers, sequela origin codes and residual buckets without a sufficiently specific diagnosis. A named illness can still qualify when its severity or site is unspecified.
+4. The original `existing`, `categories`, `specific` and `additionalLinks` preserve established identities. An eligible standalone category or listed `families` category gets one page. Mixed categories lead to their subcategories. The `splitDetails` list separates further diagnoses, for example G47.30 and G47.31. Other refinements, including anatomical site and complication detail, follow their eligible parent. E11.51 thus reaches the original E11 page. Every split must have a reachable review destination.
+5. The policy uses compact uppercase keys in the new lists. The original mapping sections retain official punctuation. The importer materializes the resulting links for one revision, with no changes to review aggregation. No medical descriptions, symptoms, pathogens, treatment advice or personalized matching rules are imported.
+
+| Reason for no link, stored in `flue.kcd_nodes.reason` | Rows |
 | --- | ---: |
 | Navigation headings | 305 |
 | Morphology appendix | 957 |
 | Additional HIRA activities | 23,569 |
 | External causes | 4,139 |
-| Signs, supplementary, special-use or non-primary codes | 2,286 |
-| No curated community unit yet | 14,616 |
-| **Unmapped** | **45,872** |
-
-The private `flue.kcd_nodes.reason` column gives the reason per record. No medical descriptions, symptoms, pathogens, treatment advice or personalized matching rules are imported.
+| Choose a more specific subtype | 851 |
+| Encounters and status | 787 |
+| Non-primary or asterisk | 885 |
+| Signs, findings and mortality | 422 |
+| Special-purpose codes | 167 |
+| Care or outcome | 163 |
+| Context or modifier | 97 |
+| Sequela attribution | 87 |
+| Nonspecific group | 294 |
+| **Unmapped** | **32,723** |
 
 ## Verification and future revisions
 
@@ -65,6 +89,6 @@ python -m unittest discover -s tests -p test_kcd.py
 docker exec -i supabase_db_flue-kcd-qa psql -X -v ON_ERROR_STOP=1 -U postgres < tests/kcd.sql
 ```
 
-The SQL checks require a **disposable** local Supabase with the pinned release. They roll back a fixture account, a review, its points and a visibility change. For browser tests follow the root README's isolated member setup and also set `FLUE_E2E_KCD=1`. Override `FLUE_E2E_MAILPIT` if necessary. The tests cover code variants, Korean spacing, English case, aliases, parent navigation, pagination, visibility and keyboard access. For performance, inspect `EXPLAIN (ANALYZE, BUFFERS)` on the predicate `flue.kcd_grams(terms) @> flue.kcd_grams(array['당뇨'])`. The GIN index supplies candidates and literal matching filters them.
+The SQL checks require a **disposable** local Supabase with the pinned release. They roll back a fixture account, reviews on original and expanded pages, their points and a visibility change. For browser tests follow the root README's isolated member setup and also set `FLUE_E2E_KCD=1`. Override `FLUE_E2E_MAILPIT` if necessary. The tests cover code variants, Korean spacing, English case, aliases, parent navigation, pagination, visibility and keyboard access. For performance, inspect `EXPLAIN (ANALYZE, BUFFERS)` on the predicate `flue.kcd_grams(terms) @> flue.kcd_grams(array['당뇨'])`. The GIN index supplies candidates and literal matching filters them.
 
 For a subsequent release, check both agencies for corrections and license changes. Pin new URLs, digests, counts, version, revision and date, and review the hierarchy exceptions, source credits and mappings. Supply `--release`, `--policy` and a fresh `--cache` directory. Review differences in a disposable database before applying. Record a new revision even for policy-only changes. Reusing an existing code for a different condition requires manual adjudication. A new release switches the active index atomically and retains earlier records and community URLs. When a unit is removed from the crosswalk, its community page remains until an explicit moderation decision.

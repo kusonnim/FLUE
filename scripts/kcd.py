@@ -164,17 +164,55 @@ def classification(book_path, names, expected):
     return nodes
 
 
+def exclusions(nodes, policy, restricted):
+    """Apply exclusions before either manual or derived links, parent first."""
+    denied = {}
+    for reason, keys in policy["exclude"].items():
+        for key in keys:
+            require(key in nodes and key not in denied, f"Invalid exclusion {key}")
+            denied[key] = reason
+    for key, node in nodes.items():
+        if node["level"] not in LEVELS.values():
+            denied[key] = node["level"]
+        elif key[0] in "VWXY":
+            denied[key] = "external"
+        elif key[0] == "Z":
+            denied[key] = "encounter_or_status"
+        elif key in restricted or node["marker"] == "*":
+            denied[key] = "nonprimary"
+        elif key[0] == "R" and key not in {"R05", "R51"}:
+            denied[key] = "sign_finding_or_mortality"
+        elif key == "U07":
+            # Emergency-use heading. Its individually assigned codes are independent.
+            denied[key] = "choose_subtype"
+        elif key[0] == "U" and not re.fullmatch(r"U(049?|07[012]|109?|86[0-9]|87[0-8])", key):
+            # Only assigned disease codes. Future emergency assignments need review.
+            denied[key] = "special_purpose"
+        elif node["parent"] in denied and nodes[node["parent"]]["level"] in LEVELS.values():
+            reason = denied[node["parent"]]
+            if reason != "choose_subtype":
+                denied[key] = reason
+    return denied
+
+
 def community(nodes, policy, restricted, seed):
     existing = {entry["slug"] for entry in seed["conditions"]}
     require(existing == set(policy["existing"]) | set(policy["unlinked"]), "Review catalog mapping coverage")
     units, links = {}, {}
+    denied = exclusions(nodes, policy, restricted)
+    parents = {n["parent"] for n in nodes.values()}
+    families = set(policy["families"])
+    split = set(policy["splitDetails"])
+    for group, keys, size in (("families", families, 3), ("splitDetails", split, 4)):
+        require(len(keys) == len(policy[group]), f"Duplicate {group}")
+        for key in keys:
+            require(len(key) == size and key in parents and key not in denied, f"Invalid {group} {key}")
 
     def link(code, slug, direct=True):
         key = compact(code)
         node = nodes[key]
         require(key not in links and node["code"] == code, f"Duplicate or invalid mapping {code}")
-        require(node["level"] in LEVELS.values() and key not in restricted and node["marker"] != "*"
-                and (key[0] < "R" or slug in existing), f"Ineligible {code}")
+        require(key not in denied and (key[0] != "R" or slug in existing), f"Ineligible {code}")
         links[key] = dict(key=key, slug=slug, direct=direct)
         return node
 
@@ -196,26 +234,49 @@ def community(nodes, policy, restricted, seed):
                     if common["name"] not in node["aliases"]:
                         node["aliases"].append(common["name"])
                 units[slug] = dict(slug=slug, name=common["name"] if common else node["ko"],
-                                   category=category, code=code)
+                                   category=category, code=code, kind="disease")
     for code, term in policy["searchOnly"].items():
         key = compact(code)
         require(key in links and term["source"].startswith("https://"), f"Unverified alias {code}")
-        nodes[key]["aliases"].append(term["alias"])
+        if term["alias"] not in nodes[key]["aliases"]:
+            nodes[key]["aliases"].append(term["alias"])
     for code, extra in policy["additionalLinks"].items():
         for child in extra:
             require(compact(child).startswith(compact(code)), f"Invalid crosswalk {child}")
             link(child, links[compact(code)]["slug"], False)
+    # Preserve the original crosswalk. Only approved families group a whole
+    # category. Mixed branches split again where a detail names a diagnosis.
+    categories = {"G": "pain", "J": "respiratory", "K": "digestive", "L": "skin", "M": "injury"}
     for key, node in nodes.items():
+        node["reason"] = denied.get(key)
+        if key in denied:
+            continue
+        parent = node["parent"]
         if key in links:
-            node["reason"] = None
-        elif node["level"] in ("chapter", "block", "group", "morphology", "activity"):
-            node["reason"] = node["level"]
-        elif key[0] in "VWXY":
-            node["reason"] = "external"
-        elif key[0] in "RUZ" or key in restricted or node["marker"] == "*":
-            node["reason"] = "supplementary_or_nonprimary"
+            require(not links[key]["direct"] or parent not in links, f"Overlapping units {key}")
+        elif key in split or (len(key) == 3 and key in parents and key not in families):
+            require(parent not in links, f"Split under grouped unit {key}")
+            node["reason"] = "choose_subtype"
+        elif parent in links:
+            link(node["code"], links[parent]["slug"], False)
         else:
-            node["reason"] = "no_curated_unit"
+            slug = "kcd-" + key.lower()
+            link(node["code"], slug)
+            category = "eyes" if "H00" <= key[:3] <= "H59" else categories.get(key[0], "kcd")
+            kind = "injury" if key[0] in "ST" else "condition" if key[0] in "OPQ" else "disease"
+            units[slug] = dict(slug=slug, name=node["ko"].strip(), category=category,
+                               code=node["code"], kind=kind)
+    # These distinct diagnoses have identical Korean titles or lose +/- in
+    # search normalization. Disambiguate the display only, never edit the source.
+    for key in policy["qualifyName"]:
+        unit = units["kcd-" + key.lower()]
+        unit["name"] = f'{unit["name"]} ({unit["code"]})'
+    reachable = set(links)
+    for key, node in reversed(nodes.items()):
+        if node["reason"] == "choose_subtype":
+            require(key in reachable, f"No eligible subtype under {key}")
+        if key in reachable:
+            reachable.add(node["parent"])
     return units, links
 
 
@@ -224,7 +285,8 @@ def payload(release, policy, cache):
     nodes = classification(cache / "kcd.xlsx", names, release["expected"])
     units, links = community(nodes, policy, restricted, read_json(ROOT / "data/catalog.json"))
     report = dict(version=release["version"], revision=release["revision"], records=len(nodes),
-                  levels=Counter(n["level"] for n in nodes.values()), new_units=len(units),
+                  levels=Counter(n["level"] for n in nodes.values()), kcd_units=len(units),
+                  units_by_level=Counter(nodes[compact(u["code"])]["level"] for u in units.values()),
                   mapped=len(links), unmapped=Counter(n["reason"] for n in nodes.values() if n["reason"]),
                   repeated_hira_codes=sum(len(v)-1 for v in names.values()),
                   identical_hira_names=sum(len(v)-len(set(v)) for v in names.values()),

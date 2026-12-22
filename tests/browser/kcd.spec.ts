@@ -44,3 +44,23 @@ test('KCD search, breadcrumbs, isolated review units and server pagination', asy
   await expect(page.locator('a[href*="/diseases/"]')).toHaveCount(0);
   await inspect('activity');
 });
+
+test('expanded diagnoses have independent review pages and excluded codes stay reference-only', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/classification?node=G473');
+  await expect(page.locator('.kcd-current .kcd-code')).toHaveText('G47.3');
+  await expect(page.locator('.kcd-current a')).toHaveCount(0);
+  const first = page.locator('.kcd-unit[href="/diseases/kcd-g4730"]');
+  await expect(first).toContainText('폐쇄성 수면무호흡');
+  await expect(page.locator('.kcd-unit[href="/diseases/kcd-g4731"]')).toContainText('중추성 수면무호흡');
+  await first.click();
+  await expect(page.getByRole('link', { name: '질병평 작성' })).toBeVisible();
+  await page.goto('/search?q=g4731');
+  await page.locator('.condition-list .subject').first().click();
+  await expect(page).toHaveURL(/diseases\/kcd-g4731$/);
+  for (const key of ['Z00', 'U099', 'B95']) {
+    await page.goto('/classification?node=' + key);
+    await expect(page.locator('.kcd-current')).toBeVisible();
+    await expect(page.locator('a[href*="/diseases/"]')).toHaveCount(0);
+  }
+});

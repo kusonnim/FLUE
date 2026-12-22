@@ -7,7 +7,7 @@ copy source_rows(doc) from stdin with (format csv);
 -- SOURCE ROWS
 create temp table units on commit drop as
   select x.* from source_rows s cross join lateral jsonb_to_recordset(s.doc)
-    as x(slug text,name text,category text,code text) where s.id=3;
+    as x(slug text,name text,category text,code text,kind text) where s.id=3;
 create temp table mappings on commit drop as
   select x.* from source_rows s cross join lateral jsonb_to_recordset(s.doc)
     as x(key text,slug text,direct boolean) where s.id=4;
@@ -38,16 +38,29 @@ begin
   lock table flue.conditions in share row exclusive mode;
   select count(*) into before_count from flue.conditions;
   if previous is null then
-    if exists(select from units group by flue.normalized(name) having count(*)>1)
-       or exists(select from units u join flue.conditions c on
-          c.slug=u.slug or (c.code_system='KCD' and flue.normalized(c.code)=flue.normalized(u.code))
-          or flue.normalized(u.name)=any(flue.kcd_terms(array[c.name]||c.aliases))
-          where not (u.slug=c.slug and c.code_system is not distinct from 'KCD' and c.code is not distinct from u.code)) then
+    -- Equality joins keep repeated releases linear in the catalog size.
+    -- Check unpublished and aliased conditions too, without changing them.
+    if exists(
+      with proposed as (
+        select slug,code,k.* from units cross join lateral (values
+          ('slug',slug),('code',flue.normalized(code)),('name',flue.normalized(name))) k(field,value)
+      ), current_keys as (
+        select slug,code,code_system,'slug' as field,slug as value from flue.conditions
+        union all
+        select slug,code,code_system,'code',flue.normalized(code) from flue.conditions where code_system='KCD'
+        union all
+        select slug,code,code_system,'name',unnest(flue.kcd_terms(array[name]||aliases)) from flue.conditions
+      )
+      select from proposed group by field,value having count(*)>1
+      union all
+      select from proposed u join current_keys c using(field,value)
+        where c.slug<>u.slug or c.code_system is distinct from 'KCD' or c.code is distinct from u.code
+    ) then
       raise exception 'Conflicting community identity. Review crosswalk before importing.';
     end if;
     insert into flue.categories(slug,name) values('kcd','기타 분류') on conflict do nothing;
     insert into flue.conditions(slug,name,category,kind,code,code_system,code_version,source_url,checked_on,published)
-      select slug,name,category,'disease',code,'KCD',v,meta#>>'{release,sources,kcd.xlsx,url}',
+      select slug,name,category,kind,code,'KCD',v,meta#>>'{release,sources,kcd.xlsx,url}',
              (meta#>>'{release,checked}')::date,true from units
       on conflict(slug) do nothing;
     get diagnostics added = row_count;

@@ -16,6 +16,8 @@ class ImportTest(unittest.TestCase):
             kcd.acquire(kcd.CACHE / name, source, False)
         cls.names, cls.restricted = kcd.hira(kcd.CACHE / "hira.csv")
         cls.nodes = kcd.classification(kcd.CACHE / "kcd.xlsx", cls.names, cls.release["expected"])
+        cls.seed = kcd.read_json(kcd.ROOT / "data/catalog.json")
+        cls.units, cls.links = kcd.community(cls.nodes, cls.policy, cls.restricted, cls.seed)
 
     def test_checksum_failure_precedes_parsing(self):
         with TemporaryDirectory() as directory:
@@ -35,21 +37,69 @@ class ImportTest(unittest.TestCase):
                 self.assertLess(self.nodes[node["parent"]]["position"], node["position"], key)
 
     def test_duplicate_and_unverified_links_fail_closed(self):
-        seed = kcd.read_json(kcd.ROOT / "data/catalog.json")
-        for code in ("J00", "Z00", "V0100"):
+        for code in ("J00", "Z00", "V0100", "B95", "O80", "T31", "U11", "R50", "I69"):
             policy = deepcopy(self.policy)
             policy["categories"]["kcd"].append(code)
             with self.assertRaises(ValueError):
-                kcd.community(self.nodes, policy, self.restricted, seed)
+                kcd.community(self.nodes, policy, self.restricted, self.seed)
+        policy = deepcopy(self.policy)
+        policy["families"].append("G47")
+        with self.assertRaisesRegex(ValueError, "Overlapping units|Split under grouped"):
+            kcd.community(self.nodes, policy, self.restricted, self.seed)
+
+    def test_all_review_destinations_and_exclusions(self):
+        self.assertEqual(len(self.units), 5722)
+        self.assertEqual(len(self.links), 13385)
+        direct = {link["slug"] for link in self.links.values() if link["direct"]}
+        self.assertEqual(direct, self.units.keys() | self.policy["existing"].keys())
+        reachable = set(self.links)
+        for key, node in reversed(self.nodes.items()):
+            if key in reachable:
+                reachable.add(node["parent"])
+        for key, node in self.nodes.items():
+            self.assertEqual(key in self.links, node["reason"] is None, key)
+            if node["reason"] == "choose_subtype":
+                self.assertTrue(key in reachable, key)
+            if (key in self.restricted or node["marker"] == "*" or node["level"] not in kcd.LEVELS.values()
+                    or key[0] in "VWXYZ" or (key[0] == "R" and key not in {"R05", "R51"})):
+                self.assertNotIn(key, self.links, key)
+            if key in self.links and not self.links[key]["direct"]:
+                self.assertEqual(self.links[key]["slug"], self.links[node["parent"]]["slug"], key)
+        for key in ("B96", "O800", "O82", "P00", "T310", "U08", "U099", "U11", "U12", "U82",
+                    "U99", "U780", "Y40", "Z00", "Z23", "Z99", "F54", "I69", "K929"):
+            self.assertTrue(key in self.nodes, key)
+            self.assertNotIn(key, self.links)
+
+    def test_existing_identities_and_variants(self):
+        for slug, codes in self.policy["existing"].items():
+            for code in codes:
+                self.assertEqual(self.links[kcd.compact(code)]["slug"], slug)
+        for section in ("categories", "specific"):
+            for category, codes in self.policy[section].items():
+                for code in codes:
+                    key = kcd.compact(code)
+                    slug = "kcd-" + key.lower()
+                    self.assertEqual(self.links[key]["slug"], slug)
+                    self.assertEqual(self.units[slug]["category"], category)
+        for code, slug in (("E1151", "kcd-e11"), ("S0600", "kcd-s060"), ("H0411", "dry-eye"),
+                           ("U071", "covid-19"), ("U049", "kcd-u04"), ("M3520", "kcd-m352")):
+            self.assertEqual(self.links[code]["slug"], slug)
+        self.assertEqual(self.units["kcd-s060"]["kind"], "injury")
+        self.assertEqual(self.units["kcd-q210"]["kind"], "condition")
 
     def test_distinct_review_units(self):
-        units, links = kcd.community(self.nodes, self.policy, self.restricted, kcd.read_json(kcd.ROOT / "data/catalog.json"))
-        self.assertEqual(len(units), 202)
+        units, links = self.units, self.links
         self.assertEqual(links["J00"]["slug"], "common-cold")
         self.assertNotEqual(links["E11"]["slug"], links["E10"]["slug"])
         self.assertNotEqual(links["J300"]["slug"], links["J301"]["slug"])
         self.assertNotIn("J30", links)
-        self.assertNotIn("U070", links)
+        self.assertEqual(links["U070"]["slug"], "kcd-u070")
+        for left, right in (("G4730", "G4731"), ("K831", "Q442"), ("C846", "C847"),
+                            ("K0731", "K0734"), ("F500", "F502"), ("Q210", "Q211"),
+                            ("G1220", "G1222"), ("J8411", "J8418"), ("S525", "S526")):
+            first, second = links[left]["slug"], links[right]["slug"]
+            self.assertNotEqual(first, second)
+            self.assertNotEqual(units[first]["name"], units[second]["name"])
         self.assertNotIn("M8000/0", links)
         self.assertIn("맹장염", self.nodes["K35"]["aliases"])
         self.assertEqual(units["kcd-k35"]["name"], self.nodes["K35"]["ko"])
