@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -195,6 +196,67 @@ def exclusions(nodes, policy, restricted):
     return denied
 
 
+# FLUE navigation labels for the public HIRA edition. Ranges below each
+# chapter are generated from the available codes, not official block titles.
+PUBLIC_CHAPTERS = {
+    "A00-B99": "감염과 기생충", "C00-D48": "종양", "D50-D89": "혈액과 면역",
+    "E00-E90": "내분비·영양·대사", "F00-F99": "정신건강과 행동", "G00-G99": "신경계",
+    "H00-H59": "눈", "H60-H95": "귀", "I00-I99": "심장과 혈관", "J00-J99": "호흡기",
+    "K00-K93": "소화기", "L00-L99": "피부", "M00-M99": "근골격·결합조직",
+    "N00-N99": "비뇨생식기", "O00-O99": "임신·출산·산후", "P00-P96": "태아·신생아",
+    "Q00-Q99": "선천성 질환과 염색체", "R00-R99": "증상과 검사소견",
+    "S00-T98": "손상과 중독", "V01-Y98": "사고와 외부 원인", "Z00-Z99": "보건서비스와 건강상태",
+    "U00-U99": "특수목적 코드",
+}
+
+# Manifestation categories excluded from FLUE reviews. HIRA's claims flag
+# alone does not identify these. Keep this decision separate from its labels.
+MANIFESTATIONS = frozenset("""
+D63 D77 E35 E90 F00 F02 G01 G02 G05 G07 G13 G22 G26 G32 G46 G53 G55 G59 G63 G73 G94 G99
+H03 H06 H13 H19 H22 H28 H32 H36 H42 H45 H48 H58 H62 H67 H75 H82 H94 I32 I39 I41 I43 I52
+I68 I79 I98 J17 J91 J99 K23 K67 K77 K87 K93 L14 L45 L54 L62 L86 L99 M01 M03 M07 M09 M14
+M36 M49 M63 M68 M73 M82 M90 N08 N16 N22 N29 N33 N37 N51 N74 N77 P75
+""".split())
+
+
+def public_classification(names, expected):
+    """Build a distributable index solely from the pinned KOGL-1 CSV."""
+    require(len(names) == expected["hira_unique"] and sum(map(len, names.values())) == expected["hira_rows"],
+            "Unexpected HIRA totals")
+    require(MANIFESTATIONS <= names.keys(), "Review non-primary category policy")
+    nodes = {}
+
+    def add(key, level, code, parent, ko, en=None, aliases=None):
+        require(key not in nodes and ko and (level == "chapter" or parent in nodes), f"Invalid {key} -> {parent}")
+        nodes[key] = dict(key=key, code=code, level=level, parent=parent, ko=ko, en=en or None,
+                          marker="*" if key[:3] in MANIFESTATIONS else "",
+                          source="hira.csv" if key in names else "FLUE", aliases=aliases or [], position=len(nodes)+1)
+
+    by_prefix = defaultdict(list)
+    for key in sorted(names):
+        by_prefix[key[:2]].append(key)
+    for span, title in PUBLIC_CHAPTERS.items():
+        chapter = "chapter:" + span
+        add(chapter, "chapter", span, None, title)
+        for codes in by_prefix.values():
+            if not in_range(codes[0], span):
+                continue
+            first, last = codes[0][:3], codes[-1][:3]
+            block = f"block:{first}-{last}"
+            roots = [k for k in codes if k[:-1] not in names]
+            labels = dict.fromkeys(names[k][0][0] for k in (roots[0], roots[-1]))
+            add(block, "block", f"{first}-{last}", chapter, " ~ ".join(labels))
+            for key in codes:
+                require(in_range(key, span), f"Chapter boundary {key}")
+                code = key if len(key) == 3 else key[:3] + "." + key[3:]
+                parent = block if len(key) == 3 or key[:3] in {"U78", "U79", "U86", "U87"} else key[:-1]
+                ko, en = names[key][0]
+                aliases = list(dict.fromkeys(s for pair in names[key][1:] for s in pair if s and s not in (ko, en)))
+                add(key, LEVELS[len(key)], code, parent, ko, en, aliases)
+    require(not names.keys() - nodes.keys(), "HIRA codes missing from public navigation")
+    return nodes
+
+
 def community(nodes, policy, restricted, seed):
     existing = {entry["slug"] for entry in seed["conditions"]}
     require(existing == set(policy["existing"]) | set(policy["unlinked"]), "Review catalog mapping coverage")
@@ -282,7 +344,10 @@ def community(nodes, policy, restricted, seed):
 
 def payload(release, policy, cache):
     names, restricted = hira(cache / "hira.csv")
-    nodes = classification(cache / "kcd.xlsx", names, release["expected"])
+    if release.get("edition") == "hira-public":
+        nodes = public_classification(names, release["expected"])
+    else:
+        nodes = classification(cache / "kcd.xlsx", names, release["expected"])
     units, links = community(nodes, policy, restricted, read_json(ROOT / "data/catalog.json"))
     report = dict(version=release["version"], revision=release["revision"], records=len(nodes),
                   levels=Counter(n["level"] for n in nodes.values()), kcd_units=len(units),
@@ -297,6 +362,8 @@ def payload(release, policy, cache):
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--download", action="store_true", help="Fetch missing pinned files into .kcd")
+    parser.add_argument("--hira-public", action="store_true", help="Use only HIRA data and FLUE navigation for public hosting")
+    parser.add_argument("--export-public", action="store_true", help="Build FLUE's read-only HIRA search snapshot")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="Commit after validation")
     mode.add_argument("--dry-run", action="store_true", help="Roll back the transaction after database validation")
@@ -305,12 +372,24 @@ def run():
     parser.add_argument("--release", type=Path, default=DATA / "release.json")
     parser.add_argument("--policy", type=Path, default=DATA / "community.json")
     args = parser.parse_args()
+    require(not args.export_public or args.hira_public, "Only the HIRA public edition can be exported")
     release, policy = read_json(args.release), read_json(args.policy)
     require(policy["version"] == release["version"], "Policy version mismatch")
     args.cache.mkdir(parents=True, exist_ok=True)
-    for file in ("kcd.xlsx", "hira.csv"):
+    if args.hira_public:
+        release = dict(release, edition="hira-public", revision=release["revision"] + "+hira-public.1",
+                       sources={"hira.csv": release["sources"]["hira.csv"]})
+    for file in release["sources"]:
         acquire(args.cache / file, release["sources"][file], args.download)
     report, tables = payload(release, policy, args.cache)
+    if args.export_public:
+        nodes, units, links = tables
+        require(all(n["source"] in {"hira.csv", "FLUE"} for n in nodes), "Unexpected export source")
+        fields = ("key", "code", "level", "parent", "ko", "en", "marker", "aliases")
+        snapshot = dict(version=release["version"], revision=release["revision"], source=release["sources"]["hira.csv"],
+                        nodes=[{k: n[k] for k in fields} for n in nodes], units=units, links=links)
+        (DATA / "hira-public.json.gz").write_bytes(gzip.compress(
+            json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).encode(), mtime=0))
     encoded = [json.dumps(rows, ensure_ascii=False, separators=(",", ":")) for rows in tables]
     metadata = dict(release=release, policy=policy, report=report,
                     fingerprint=digest("\n".join(encoded).encode()))

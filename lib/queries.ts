@@ -2,10 +2,15 @@ import { cache } from 'react';
 import { categories, causes, conditions, initialNotices, normalize, symptoms } from '@/lib/catalog';
 import { first, kinds, metrics, type Cause, type Condition, type Metric, type Notice, type Query, type Review, type Statistics } from '@/lib/model';
 import { db } from '@/lib/supabase';
+import { publicCatalog } from '@/lib/public-catalog';
 
 export async function directory(slugs: string[]): Promise<Condition[]> {
   const client = await db();
-  if (!client) return conditions.filter((entry) => slugs.includes(entry.slug));
+  if (!client) {
+    const catalog = publicCatalog();
+    return catalog ? [...new Set(slugs)].flatMap(slug => catalog.pages.get(slug) ?? [])
+      : conditions.filter((entry) => slugs.includes(entry.slug));
+  }
   const items: Condition[] = [];
   const selected = [...new Set(slugs)];
   for (let start = 0; start < selected.length; start += 50) {
@@ -54,12 +59,16 @@ export async function search(query: Query) {
     return { ...data as { items: Condition[]; total: number }, page, pageSize, filters, causes: allCauses };
   }
   const term = normalize(q);
-  const matched = conditions.map((item) => {
+  const catalog = publicCatalog();
+  const directory = catalog ? Array.from(catalog.pages.values()) : conditions;
+  const matched = directory.map((item) => {
     const names = [item.name, ...item.aliases, item.code ?? '', ...item.causes.flatMap((link) => {
       const match = allCauses.find(({ slug }) => slug === link.slug);
       return [link.name, ...(match?.aliases ?? [])];
     })].map(normalize);
-    const relevance = names.includes(term) ? 2 : names.some((name) => name.includes(term)) ? 1 : 0;
+    const linked = catalog?.linked.get(item.slug) ?? [];
+    const relevance = !term ? 0 : names.includes(term) ? 3 : linked.includes(term) ? 2
+      : names.some(name => name.includes(term)) || linked.some(name => name.includes(term)) ? 1 : 0;
     return { item, relevance };
   }).filter(({ item, relevance }) => (!term || relevance > 0) && (!category || item.category === category) && (!kind || item.kind === kind) && (!cause || item.causes.some(({ slug }) => slug === cause)) && !min)
     .sort((a, b) => sort ? a.item.slug.localeCompare(b.item.slug) : b.relevance - a.relevance || a.item.slug.localeCompare(b.item.slug));

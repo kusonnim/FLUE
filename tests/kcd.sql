@@ -3,6 +3,8 @@ begin;
 set local statement_timeout = '5s';
 do $$
 declare
+  hira_only boolean := coalesce((select metadata#>>'{release,edition}'='hira-public'
+    from flue.kcd_releases where active),false);
   actual jsonb;
   term text;
   wanted text;
@@ -13,7 +15,8 @@ declare
   expanded_review uuid := gen_random_uuid();
   fixture jsonb := '{"attest":true,"body":"가상 테스트 자료입니다. 분류와 질병평 연결 확인용입니다.","basis":"unknown","duration":"na","overall":2,"pain":3,"disruption":1,"repeat":4,"anonymous":true,"symptom_answered":false}';
 begin
-  assert (select count(*) from flue.kcd_nodes where release=(select id from flue.kcd_releases where active))=46108;
+  assert (select count(*) from flue.kcd_nodes where release=(select id from flue.kcd_releases where active))
+    = (case when hira_only then 45121 else 46108 end);
   assert (select count(*) from flue.kcd_links where release=(select id from flue.kcd_releases where active))=13385;
   assert (select count(*) from flue.conditions where published)=5742;
   assert not exists(select from flue.kcd_nodes n join flue.kcd_links l using(release,key)
@@ -38,16 +41,22 @@ begin
   assert public.browse_kcd('','E1151',0)#>>'{items,0,code}'='E11.51';
   assert public.browse_kcd('','감 기',0)#>>'{items,0,key}'='J00';
   assert public.browse_kcd('','유방암',0)#>>'{items,0,key}'='C50';
-  assert public.browse_kcd('','M8000/0',0)#>>'{items,0,level}'='morphology';
+  if hira_only then
+    assert public.browse_kcd('morphology','',0)->>'total'='0';
+    assert not exists(select from flue.kcd_nodes where release=(select id from flue.kcd_releases where active)
+                      and source not in ('hira.csv','FLUE'));
+  else
+    assert public.browse_kcd('','M8000/0',0)#>>'{items,0,level}'='morphology';
+    assert public.browse_kcd('morphology','',0)->>'total'='957';
+    assert public.browse_kcd('C50','',0)#>>'{trail,-2,key}'='block:C50';
+    assert public.browse_kcd('U780','',0)#>>'{trail,-2,key}'='group:U78-U79';
+  end if;
   assert public.browse_kcd('','V01.00',0)#>'{items,0,unit}'='null'::jsonb;
   assert public.browse_kcd('','Z00',0)#>'{items,0,unit}'='null'::jsonb;
   assert public.browse_kcd('','G47.3',0)#>'{items,0,unit}'='null'::jsonb;
   assert public.browse_kcd('G473','',0)#>>'{items,0,unit,slug}'='kcd-g4730';
-  assert public.browse_kcd('C50','',0)#>>'{trail,-2,key}'='block:C50';
-  assert public.browse_kcd('U780','',0)#>>'{trail,-2,key}'='group:U78-U79';
   assert public.browse_kcd('E1151','',0)#>>'{trail,-2,key}'='E115';
   assert public.browse_kcd('','',0)->>'total'='22';
-  assert public.browse_kcd('morphology','',0)->>'total'='957';
   first_page := public.search_conditions('','','','',0,'',0);
   second_page := public.search_conditions('','','','',0,'',10);
   assert jsonb_array_length(first_page->'items')=10 and first_page->>'total'=second_page->>'total';

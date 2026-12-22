@@ -10,6 +10,21 @@
 
 ## Import
 
+### Public hosting
+
+Use the HIRA edition for public deployments. It reads only the [HIRA KCD-9 master](https://www.data.go.kr/data/15067467/fileData.do), distributed under KOGL Type 1. FLUE groups the 44,846 code records into 22 chapters and 253 navigation ranges using the available prefixes. The 957-entry KSSC morphology appendix and workbook heading text stay out of the public edition. The 5,742 review pages and all 13,385 code links match the local edition. Non-primary categories are checked separately from HIRA's claims flags.
+
+Set `FLUE_CATALOG_EDITION=hira-public` on the Next.js server. For hosted Postgres, use the session pooler or a direct connection with TLS. With a trusted operator's libpq environment configured for the intended project, apply the repository Supabase migrations first, then run the following commands.
+
+```sh
+python scripts/kcd.py --hira-public --download --dry-run
+python scripts/kcd.py --hira-public --apply
+```
+
+For a read-only deployment without database settings, use `python scripts/kcd.py --hira-public --download --export-public` before building. Include the generated, Git-ignored `data/kcd/hira-public.json.gz` in the server build. This snapshot is generated directly from public data and FLUE policies. It contains no member data and is never sent to the browser in full. A configured Supabase client always takes precedence. When deploying the database-backed edition, enable confirmed email signup and configure a production mail provider and the auth redirects described in the [application guide](../../README.md).
+
+### Local full reference edition
+
 Run from the repository root with Python 3.10+ and the Docker CLI for local Supabase. A fresh `supabase start` applies the schema. Existing local installations can use `supabase migration up --local`. No reset is needed. The migration is compatible with the 20-entry dataset before loading KCD.
 
 ```sh

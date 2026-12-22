@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { browse } from '@/lib/kcd';
 import { type Query, urlWith } from '@/lib/model';
-import { Code, Credits, NodeList, nodeUrl } from '@/components/classification';
+import { Code, Credits, hiraPublic, NodeList, nodeUrl } from '@/components/classification';
 import { Empty, Pagination, SearchBox } from '@/components/ui';
 
 export const metadata = { title: '한국표준질병·사인분류' };
@@ -13,7 +13,7 @@ export default async function ClassificationPage({ searchParams }: { searchParam
   if (!result) notFound();
   const { q, node, version, total, page, items, trail } = result;
   const current = trail.at(-1);
-  const morphology = node === 'morphology' || current?.level === 'morphology';
+  const morphology = !hiraPublic && (node === 'morphology' || current?.level === 'morphology');
   if (node && !current && !morphology) notFound();
   return <div className="wrap page search-page">
     <div className="kcd-heading">
@@ -34,7 +34,7 @@ export default async function ClassificationPage({ searchParams }: { searchParam
     </section>}
     {(total > 0 || q) && <div className="section-title">
       <h2>{q ? '분류 검색 결과' : current ? '하위 분류' : morphology ? '신생물의 형태분류' : '대분류'} <span className="total">{total}건</span></h2>
-      {!node && !q && <Link className="text-link" href={nodeUrl('morphology')}>신생물의 형태분류</Link>}
+      {!hiraPublic && !node && !q && <Link className="text-link" href={nodeUrl('morphology')}>신생물의 형태분류</Link>}
     </div>}
     {items.length > 0 ? <section className="panel kcd-results"><NodeList items={items} /></section> :
       (q || page > 1) && <Empty title="표시할 분류가 없어요." />}

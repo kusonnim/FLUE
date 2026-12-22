@@ -36,6 +36,18 @@ class ImportTest(unittest.TestCase):
             if node["parent"]:
                 self.assertLess(self.nodes[node["parent"]]["position"], node["position"], key)
 
+    def test_public_edition_only_uses_hira_and_preserves_every_review_destination(self):
+        nodes = kcd.public_classification(self.names, self.release["expected"])
+        self.assertEqual({key for key, n in nodes.items() if n["source"] == "hira.csv"}, self.names.keys())
+        self.assertTrue(all(n["source"] in {"FLUE", "hira.csv"} for n in nodes.values()))
+        for key, values in self.names.items():
+            self.assertEqual((nodes[key]["ko"], nodes[key]["en"] or ""), values[0], key)
+        units, links = kcd.community(nodes, self.policy, self.restricted, self.seed)
+        self.assertEqual(self.links, links)
+        self.assertEqual(self.units.keys(), units.keys())
+        for slug, unit in units.items():
+            self.assertEqual(unit["code"], self.units[slug]["code"])
+
     def test_duplicate_and_unverified_links_fail_closed(self):
         for code in ("J00", "Z00", "V0100", "B95", "O80", "T31", "U11", "R50", "I69"):
             policy = deepcopy(self.policy)

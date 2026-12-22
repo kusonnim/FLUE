@@ -40,7 +40,7 @@ test('KCD search, breadcrumbs, isolated review units and server pagination', asy
   expect((await page.locator('.kcd-code').allTextContents()).filter(code => first.includes(code))).toEqual([]);
   await page.goto('/search?q=V01.00');
   await page.locator('.kcd-entry').first().click();
-  await expect(page.locator('.kcd-current')).toContainText('V0100');
+  await expect(page.locator('.kcd-current')).toContainText(/V01\.?00/);
   await expect(page.locator('a[href*="/diseases/"]')).toHaveCount(0);
   await inspect('activity');
 });

@@ -5,10 +5,15 @@ import { urlWith } from '@/lib/model';
 import release from '@/data/kcd/release.json';
 
 export const nodeUrl = (node: string) => urlWith('/classification', { node });
+export const hiraPublic = process.env.FLUE_CATALOG_EDITION === 'hira-public';
 
 export function Credits() {
   const master = release.sources['kcd.xlsx'];
   const hira = release.sources['hira.csv'];
+  if (hiraPublic) return <p className="kcd-credit">
+    <a href={hira.url} rel="noreferrer">{hira.publisher} 상병마스터 (2026.03)</a> · <a href={hira.terms} rel="noreferrer">공공누리 제1유형</a>
+    {' / '}KCD-9 기반 · 탐색용 분류와 질병평 연결은 플루에서 구성했어요.
+  </p>;
   return <p className="kcd-credit">
     <a href={master.url} rel="noreferrer">{master.publisher} KCD-9 제3차 정오</a> · <a href={master.terms} rel="noreferrer">공공누리 제3유형</a>
     {' / '}<a href={hira.url} rel="noreferrer">{hira.publisher} 상병마스터 (2026.03)</a> · <a href={hira.terms} rel="noreferrer">제1유형</a>

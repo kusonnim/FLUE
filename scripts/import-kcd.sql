@@ -60,7 +60,8 @@ begin
     end if;
     insert into flue.categories(slug,name) values('kcd','기타 분류') on conflict do nothing;
     insert into flue.conditions(slug,name,category,kind,code,code_system,code_version,source_url,checked_on,published)
-      select slug,name,category,kind,code,'KCD',v,meta#>>'{release,sources,kcd.xlsx,url}',
+      select slug,name,category,kind,code,'KCD',v,
+             coalesce(meta#>>'{release,sources,kcd.xlsx,url}',meta#>>'{release,sources,hira.csv,url}'),
              (meta#>>'{release,checked}')::date,true from units
       on conflict(slug) do nothing;
     get diagnostics added = row_count;
