@@ -33,7 +33,8 @@ async function register(page: Page, request: APIRequestContext) {
   await page.goto('http://127.0.0.1:3030/signup');
   if (instant) {
     await expect(page.locator('#signup-recovery')).toContainText('비밀번호를 잊으면 계정을 복구할 수 없어요');
-    await expect(page.getByText(/이메일 인증|운영팀 계정/)).toHaveCount(0);
+    await expect(page.locator('#signup-recovery')).toContainText('가입하면 바로 로그인돼요.');
+    await expect(page.getByText(/이메일 인증|운영팀만|운영팀 계정/)).toHaveCount(0);
   }
   await page.getByRole('textbox', { name: '이메일' }).fill(address);
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
