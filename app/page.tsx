@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChartNoAxesColumnIncreasing, ChevronRight, Compass, Megaphone, MessagesSquare } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { categories } from '@/lib/catalog';
 import { directory, notices, ranking, reviewFeed, search } from '@/lib/queries';
 import { first, metrics, urlWith, type Query } from '@/lib/model';
@@ -28,22 +28,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<Que
     </header>
     <div className="home-columns">
       <div>
-        <section className="panel recent">
-          <SectionTitle icon={MessagesSquare} title="최근 질병평" link={feed.reviews.length ? '/search?sort=latest' : undefined} label="최근 평가된 질병" />
+        <section className="recent">
+          <SectionTitle title="최근 질병평" link={feed.reviews.length ? '/search?sort=latest' : undefined} label="최근 평가된 질병" />
           {feed.reviews.length ? feed.reviews.map((review) => <ReviewCard key={review.id} review={review} compact />) :
-            <Empty title="아직 공개된 질병평이 없어요."><Link className="text-link" href="/search">첫 경험 남기기</Link></Empty>}
+            <Empty title="등록된 질병평이 없습니다."><Link className="text-link" href="/search">질병평 작성</Link></Empty>}
         </section>
-        <section className="panel discover">
-          <SectionTitle icon={Compass} title="질병 둘러보기" link="/search" />
-          <ul className="discovery-list">
-            {featured.map((item) => <ConditionRow key={item.slug} item={item} />)}
+        <section className="discover">
+          <SectionTitle title="질병 둘러보기" link="/search" />
+          <ul className="condition-list">
+            {featured.map((item) => <ConditionRow key={item.slug} item={item} discovery />)}
           </ul>
         </section>
       </div>
       <aside className="rail">
-        <section className="panel">
+        <section>
           <div className="section-title">
-            <h2><ChartNoAxesColumnIncreasing size={19} aria-hidden />경험 순위</h2>
+            <h2>경험 순위</h2>
             <Options title="순위 기준" trigger={selected.rank} path="/" name="metric" selected={selected.key}
               options={metrics.map(({ key, rank }) => [key, rank])} />
           </div>
@@ -56,13 +56,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Que
               </li>)}
             </ol>
             <p className="meta">질병평 5개 이상 · 별점은 평균 만족도</p>
-          </> : <Empty title="질병평이 5개 이상 모인 질병부터 순위에 올라요." />}
+          </> : <p className="meta">질병평이 5개 이상인 질병을 집계합니다.</p>}
         </section>
-        <section className="panel">
-          <SectionTitle icon={Megaphone} title="공지사항" link="/support#notices" label="더보기" />
-          <NoticeList items={announcements.slice(0, 3)} />
+        <section>
+          <SectionTitle title="공지사항" link="/support#notices" label="더보기" />
+          {announcements.length > 0 && <NoticeList items={announcements.slice(0, 3)} compact />}
         </section>
-        <Link className="text-link" href="/proposals/new">질병 또는 원인 제안하기 <ChevronRight size={14} /></Link>
+        <Link className="text-link" href="/proposals/new">질병·원인 제안 <ChevronRight size={14} /></Link>
       </aside>
     </div>
   </div>;

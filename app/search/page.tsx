@@ -57,6 +57,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <Empty title={q && catalog?.total ? '조건에 맞는 질병평 항목이 없어요.' : '조건에 맞는 질병을 찾지 못했어요.'}><Link className="text-link" href="/search">검색 초기화</Link></Empty>}
     <Pagination path="/search" params={filters} page={page} total={total} size={pageSize} />
     {catalog && ((q && catalog.total > 0) || items.some((item) => item.code_system === 'KCD')) && <Credits />}
-    <p className="suggestion">찾는 질병이 없나요? <Link className="text-link" href="/proposals/new">항목 제안</Link></p>
+    <p className="suggestion"><Link className="text-link" href="/proposals/new">질병·원인 제안</Link></p>
   </div>;
 }

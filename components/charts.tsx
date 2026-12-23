@@ -65,9 +65,9 @@ export function Charts({ stats }: { stats: Statistics }) {
       <Confirmation stats={stats} />
     </ChartStrip>
     <p className="chart-caption">
-      공개 질병평 {stats.total}개 중 {stats.included}개 · 막대는 ‘해당 없음’을 제외한 응답 비율(0~100%)이에요.
-      {' '}경험과 확인 방식은 작성자의 자가 보고로, 별도 검증을 거치지 않았으며 의학적 중증도를 나타내지 않아요.
-      {stats.included < 5 && ' 응답이 적어 개인차가 크게 반영될 수 있어요.'}
+      막대는 ‘해당 없음’을 제외한 응답 비율(0~100%)입니다.
+      {' '}경험과 확인 방식은 별도 검증을 거치지 않은 작성자의 자가 보고이며, 의학적 중증도를 나타내지 않습니다.
+      {stats.included < 5 && ' 응답이 적어 개인차가 크게 반영될 수 있습니다.'}
     </p>
     <details className="extra-stats">
       <summary>회복 기간 · 증상 · 계절</summary>

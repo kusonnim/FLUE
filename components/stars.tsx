@@ -2,7 +2,7 @@ import { Star } from 'lucide-react';
 import { score } from '@/lib/model';
 
 export function Average({ value }: { value: number | null }) {
-  if (value === null) return <span className="unrated">평가 없음</span>;
+  if (value === null) return <span className="unrated"><span aria-hidden>—</span><span className="sr-only">평가 없음</span></span>;
   return <span className="average"><span className="sr-only">평균 만족도 </span>
     <Star size={17} className="gold" fill="currentColor" aria-hidden />{score(value)}
   </span>;

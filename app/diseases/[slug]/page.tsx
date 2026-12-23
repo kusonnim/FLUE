@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChartColumn, ChevronDown, PenLine } from 'lucide-react';
+import { ChevronDown, PenLine } from 'lucide-react';
 import { condition, reviewFeed } from '@/lib/queries';
 import { bases, first, seasons, urlWith, type Query } from '@/lib/model';
 import { ClassificationDetails } from '@/components/classification';
@@ -37,8 +37,11 @@ export default async function Disease({ params, searchParams }: Props) {
       <header className="detail-title">
         <div>
           <div className="detail-name">
-            <h1>{item.name}</h1><Average value={item.averages.overall} />
-            <span className="review-count">질병평 {item.review_count}개</span>
+            <h1>{item.name}</h1>
+            {item.review_count > 0 && <>
+              <Average value={item.averages.overall} />
+              <span className="review-count">질병평 {item.review_count}개</span>
+            </>}
           </div>
           {item.causes.length > 0 && <CauseLinks item={item} />}
         </div>
@@ -60,8 +63,8 @@ export default async function Disease({ params, searchParams }: Props) {
     </div>
     <section className="community" id="reviews">
       <div className="section-title">
-        <h2>질병평 <span className="total">{stats.included}개</span></h2>
-        <div className="tools">
+        <h2>질병평 {(active > 0 || !item.review_count) && <span className="total">{stats.included}개</span>}</h2>
+        {(stats.total > 0 || active > 0 || sort) && <div className="tools">
           <Options title="질병평 정렬" path={path} params={filters} selected={sort} name="sort" options={[['', '최신순'], ['helpful', '도움돼요순']]} />
           <Filters path={path} params={{ sort }} count={active} key={urlWith(path, filters)}>
           <label className="field">경험 확인 방식
@@ -82,14 +85,13 @@ export default async function Disease({ params, searchParams }: Props) {
             </select>
           </label>}
           </Filters>
-        </div>
+        </div>}
       </div>
       {stats.included ? <details className="panel statistics" id="statistics" open>
-        <summary><ChartColumn size={18} aria-hidden />경험 통계<ChevronDown size={17} aria-hidden /></summary>
+        <summary>경험 통계<ChevronDown size={17} aria-hidden /></summary>
         <Charts stats={stats} />
       </details> : <Empty title={stats.total ? '선택한 조건에 해당하는 질병평이 없어요.' : '아직 공개된 질병평이 없어요.'}>
-        {stats.total ? <Link className="text-link" href={path}>모든 경험 보기</Link> :
-          <Link className="text-link" href={`${path}/review/new`}>첫 질병평 남기기</Link>}
+        {(active > 0 || sort) && <Link className="text-link" href={path}>필터 초기화</Link>}
       </Empty>}
     {stats.included > 0 && <>
       {reviews.length ? reviews.map((review) => <ReviewCard key={review.id} review={review} />) :

@@ -13,10 +13,14 @@ test('catalog discovery, aliases, detail, and guest write redirect', async ({ pa
   await page.getByRole('textbox', { name: '질병명, 별칭, 원인 또는 코드' }).fill('독 감');
   await page.getByRole('button', { name: '검색', exact: true }).click();
   await expect(page.getByRole('heading', { name: /검색 결과 1건/ })).toBeVisible();
+  await expect(page.locator('.condition-list .unrated')).toHaveText('—평가 없음');
+  await expect(page.locator('.condition-list')).not.toContainText('질병평 0개');
   await page.getByRole('link', { name: '인플루엔자', exact: true }).click();
   await expect(page.getByRole('heading', { name: '인플루엔자', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: '질병관리청 국가건강정보포털' })).toHaveAttribute('href', /cntnts_sn=5232/);
   await expect(page.getByRole('heading', { name: /질병평 0개/ })).toBeVisible();
+  await expect(page.locator('main a[href$="/review/new"]')).toHaveCount(1);
+  await expect(page.locator('#reviews .tools')).toHaveCount(0);
   await expect(page.locator('.confirmation')).toHaveCount(0);
   await expect(page.locator('.chart-grid')).toHaveCount(0);
   await expect(page.getByText('아직 공개된 질병평이 없어요.')).toBeVisible();
@@ -27,6 +31,14 @@ test('catalog discovery, aliases, detail, and guest write redirect', async ({ pa
   await page.getByRole('link', { name: '질병평 작성' }).click();
   await expect(page).toHaveURL(/\/login\?next=/);
   await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
+});
+
+test('empty review filters can still be cleared', async ({ page }) => {
+  await page.goto('/diseases/influenza?year=2000');
+  await expect(page.getByRole('button', { name: /필터/ })).toBeVisible();
+  await page.getByRole('link', { name: '필터 초기화' }).click();
+  await expect(page).toHaveURL(/\/diseases\/influenza$/);
+  await expect(page.locator('#reviews .tools')).toHaveCount(0);
 });
 
 test('filtering, pagination and empty search', async ({ page }, info) => {

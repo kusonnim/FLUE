@@ -30,7 +30,7 @@ export function SymptomIndex({ symptoms, resources }: { symptoms: Symptom[]; res
           }}>{name}</button>)}
         {(query || selected) && <button type="button" className="clear" onClick={() => { setQuery(''); setSelected(''); }}>초기화</button>}
       </div>
-      <p className="meta">공공기관 자료를 찾는 색인이에요. 증상 답변을 수집하거나 진단을 제공하지 않아요.</p>
+      <p className="meta">공공기관의 건강정보를 검색합니다. 증상 답변을 수집하거나 진단을 제공하지 않습니다.</p>
     </div>
     <div className="section-title" aria-live="polite">
       <h2>{current ? current.name + ' 관련 자료' : query ? '검색 결과' : '전체 자료'}</h2>
@@ -41,6 +41,6 @@ export function SymptomIndex({ symptoms, resources }: { symptoms: Symptom[]; res
         <Link className="subject" href={`/diseases/${slug}`}>{name}</Link>
         {source}
       </li>)}
-    </ul> : <p className="empty">{matches.length ? '등록된 관련 자료가 없어요.' : '일치하는 증상이 없어요. 다른 이름으로 검색해 보세요.'}</p>}
+    </ul> : <p className="empty">{matches.length ? '등록된 자료가 없습니다.' : '일치하는 증상이 없어요.'}</p>}
   </section>;
 }
