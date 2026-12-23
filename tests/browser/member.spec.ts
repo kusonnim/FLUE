@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 const mailpit = process.env.FLUE_E2E_MAILPIT ?? 'http://127.0.0.1:54324';
 if (!/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(mailpit)) throw new Error('Expected a loopback Mailpit URL.');
 const password = 'ExampleLocalTest-71!';
+const instant = process.env.FLUE_AUTH_MAIL_MODE === 'instant';
 
 async function openMail(page: Page, request: APIRequestContext, address: string, type: string) {
   let link = '';
@@ -30,13 +31,21 @@ async function openMail(page: Page, request: APIRequestContext, address: string,
 async function register(page: Page, request: APIRequestContext) {
   const address = `flue-e2e-${randomUUID()}@example.com`;
   await page.goto('http://127.0.0.1:3030/signup');
+  if (instant) {
+    await expect(page.locator('#signup-recovery')).toContainText('비밀번호를 잊으면 계정을 복구할 수 없어요');
+    await expect(page.getByText(/이메일 인증|운영팀 계정/)).toHaveCount(0);
+  }
   await page.getByRole('textbox', { name: '이메일' }).fill(address);
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: '회원가입', exact: true }).click();
-  await expect(page.getByText(/가입을 계속하려면/)).toBeVisible();
-  await openMail(page, request, address, 'signup');
+  if (!instant) {
+    await expect(page.getByText(/가입을 계속하려면/)).toBeVisible();
+    await openMail(page, request, address, 'signup');
+  }
   await expect(page.getByRole('heading', { name: '내 계정' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
   await expect(page.locator('.shop-price')).toHaveText('30 P');
   return address;
 }
@@ -48,7 +57,7 @@ async function deleteAccount(page: Page) {
   await expect(page.getByRole('link', { name: '로그인', exact: true })).toBeVisible();
 }
 
-test('verified review lifecycle, private reports, concurrent purchases, and account recovery', async ({ browser, page, request }, info) => {
+test('signup, review lifecycle, private reports, concurrent purchases, and recovery settings', async ({ browser, page, request }, info) => {
   test.setTimeout(180000);
   const address = await register(page, request);
   const original = `가상 테스트 질병평입니다. 공개 열람을 확인하는 예시 ${address.slice(9,17)}입니다.`;
@@ -206,10 +215,22 @@ test('verified review lifecycle, private reports, concurrent purchases, and acco
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('link', { name: '로그인', exact: true })).toBeVisible();
   await page.goto('/login');
+  if (instant) {
+    await expect(page.getByRole('link', { name: '비밀번호 재설정' })).toHaveCount(0);
+    for (const route of ['/forgot-password', '/reset-password', '/auth/confirm']) {
+      await page.goto(route);
+      await expect(page).toHaveURL('http://127.0.0.1:3030/login');
+    }
+  }
   await page.getByLabel('이메일', { exact: true }).fill(address);
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: '내 계정' })).toBeVisible();
+  if (instant) {
+    await expect(page.locator('.shop-price')).toHaveText('-20 P');
+    await deleteAccount(page);
+    return;
+  }
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('link', { name: '로그인', exact: true })).toBeVisible();
   await page.goto('/forgot-password');
