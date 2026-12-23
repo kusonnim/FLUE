@@ -16,7 +16,10 @@ export function AuthPage({ mode, query = {} }: { mode: keyof typeof modes; query
     <section className="padded stack">
       {mail && first(query.notice) === 'expired' && <p role="alert" className="feedback error">링크가 만료되었거나 이미 사용됐어요.</p>}
       {configured && !mail && mode === 'signup' &&
-        <p className="feedback" id="signup-recovery">가입하면 바로 로그인돼요. 이메일은 로그인 아이디로만 사용해요. <strong>비밀번호를 잊으면 계정을 복구할 수 없어요.</strong> 비밀번호를 안전하게 보관해 주세요.</p>}
+        <p className="feedback" id="signup-recovery">
+          {process.env.FLUE_AUTH_MAIL_MODE === 'team-only' ? '현재 운영팀만 가입할 수 있어요.' : '가입하면 바로 로그인돼요.'}
+          {' '}이메일은 로그인 아이디로만 사용해요. <strong>비밀번호를 잊으면 계정을 복구할 수 없어요.</strong> 비밀번호를 안전하게 보관해 주세요.
+        </p>}
       {!configured ? <p className="feedback">현재 공개 열람 모드예요. 질병 정보와 공개 질병평은 계속 읽을 수 있어요.</p> :
         <ActionForm action={authAction}>
           <input type="hidden" name="mode" value={mode} /><input type="hidden" name="next" value={next} />
