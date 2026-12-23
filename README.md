@@ -26,6 +26,7 @@ Open [FLUE at 127.0.0.1:3000](http://127.0.0.1:3000). With no database credentia
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project publishable key or the local anonymous key |
 | `NEXT_PUBLIC_SITE_URL` | Application origin, initially `http://127.0.0.1:3000` |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Operator-monitored email for member and guest privacy or rights requests |
+| `FLUE_AUTH_MAIL_MODE` | Set to `team-only` to show a notice on signup and password recovery while using the hosted Supabase default mailer. This flag only controls the notice. Clear it and redeploy once custom SMTP delivery has been verified. Leave unset for local Mailpit. |
 | `FLUE_DEV_SYMPTOM_LAB` | Default `false`. Synthetic rule playground, available only under `next dev` |
 
 The application uses member JWTs with security-definer RPCs and scoped public views. It does not take a service-role key. The `flue` schema is private, with RLS enabled and direct table privileges revoked for web roles. Keep it out of the Supabase exposed-schema list. The public views expose only publication-safe fields. Private account, staff and write RPCs check caller identity or role in PostgreSQL. Staff bootstrap requires the project’s database operator and a verified account. Substitute the intended account UUID and grant only its operational role.

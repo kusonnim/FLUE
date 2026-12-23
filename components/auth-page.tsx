@@ -9,10 +9,13 @@ const modes = { login: '로그인', signup: '회원가입', forgot: '비밀번�
 
 export function AuthPage({ mode, query = {} }: { mode: keyof typeof modes; query?: Query }) {
   const next = safeNext(first(query.next));
+  const configured = Boolean(databaseConfig());
   return <div className="wrap page"><div className="auth"><PageIntro title={modes[mode]} />
     <section className="padded stack">
       {first(query.notice) === 'expired' && <p role="alert" className="feedback error">링크가 만료되었거나 이미 사용됐어요.</p>}
-      {!databaseConfig() ? <p className="feedback">현재 공개 열람 모드예요. 질병 정보와 공개 질병평은 계속 읽을 수 있어요.</p> :
+      {configured && process.env.FLUE_AUTH_MAIL_MODE === 'team-only' && (mode === 'signup' || mode === 'forgot') &&
+        <p className="feedback">지금은 운영팀 계정으로만 {mode === 'signup' ? '가입 인증' : '비밀번호 재설정'} 이메일을 받을 수 있어요. 일반 회원가입은 준비 중이에요.</p>}
+      {!configured ? <p className="feedback">현재 공개 열람 모드예요. 질병 정보와 공개 질병평은 계속 읽을 수 있어요.</p> :
         <ActionForm action={authAction}>
           <input type="hidden" name="mode" value={mode} /><input type="hidden" name="next" value={next} />
           {mode !== 'update' && <label className="field">이메일<input type="email" name="email" autoComplete="email" required maxLength={254} /></label>}
