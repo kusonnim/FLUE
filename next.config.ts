@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_FLUE_BOTID: process.env.VERCEL === '1' ? '1' : '0' },
   agentRules: false,
   experimental: { agentUpgrade: false },
   poweredByHeader: false,

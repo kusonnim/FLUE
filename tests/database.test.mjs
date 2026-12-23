@@ -85,6 +85,41 @@ test('catalog, role isolation, review lifecycle, staff queues, and ledger', asyn
     assert.equal((await snapshot(alice)).balance, 60);
   });
 
+  await t.test('review limits survive deletes and retries, expire and isolate accounts', async () => {
+    const user = randomUUID();
+    const id = randomUUID();
+    await database.query('insert into auth.users values ($1,now())', [user]);
+    const remove = (key) => member(user, 'select public.delete_review($1)', [key]);
+    const expire = () => database.query("update flue.review_write_windows set recent=array[now()-interval '61 seconds'] where user_id=$1", [user]);
+    await assert.rejects(member(user, 'select * from flue.review_write_windows'), /permission denied/);
+    await assert.rejects(guest('select public.save_review($1,$2,$3,false)', [id, 'influenza', seed]), /permission denied/);
+    assert.deepEqual((await snapshot(user)).roles, []);
+    await assert.rejects(member(user, 'select public.staff_queue()'), /staff_required/);
+    await Promise.all([save(user, seed, id), save(user, seed, id)]);
+    await assert.rejects(save(user, { ...seed, body: seed.body.replaceAll(' ', '   ') }, randomUUID()), /duplicate_review/);
+    await save(user, { ...seed, pain: 1 }, id, true);
+    await save(user, { ...seed, pain: 2 }, id, true);
+    await assert.rejects(save(user, { ...seed, pain: 3 }, id, true), /review_rate_limit/);
+    assert.equal((await snapshot(user)).balance, 60);
+    await remove(id);
+    await assert.rejects(save(user, seed, randomUUID()), /review_rate_limit/);
+    await assert.rejects(save(user, seed, id), /review_unavailable/);
+    await expire();
+    for (let i = 0; i < 4; i++) {
+      if (i === 3) await expire();
+      const key = await save(user, { ...seed, body: seed.body + i }, randomUUID());
+      await remove(key);
+    }
+    await assert.rejects(save(user, seed, randomUUID()), /daily_limit/);
+    const account = await snapshot(user);
+    assert.equal(account.balance, 30);
+    for (const event of ['registration', 'review', 'reversal']) {
+      assert.equal(account.ledger.filter((entry) => entry.event === event).length, 1);
+    }
+    await member(user, 'select public.delete_account()');
+    assert.equal((await database.query('select from flue.review_write_windows where user_id=$1', [user])).rows.length, 0);
+  });
+
   await t.test('purchases are idempotent and every debit is accounted for', async () => {
     const buy = (id, slug) => member(alice, 'select public.buy_item($1,$2) as value', [id,slug]);
     const id = randomUUID();

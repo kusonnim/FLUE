@@ -14,7 +14,7 @@ export const conditions: Condition[] = catalog.conditions.map(({ kind, causes: l
   review_count: 0, averages: { overall: null, pain: null, disruption: null, recovery: null, repeat: null }, latest: null,
 }));
 export const initialNotices: Notice[] = [
-  { slug: 'reading', title: '질병 정보와 질병평은 누구나 볼 수 있어요', body: '질병 정보, 경험 통계, 공개 질병평은 로그인 없이 읽을 수 있습니다. 작성, 공감, 신고에는 이메일 인증 계정이 필요합니다.', published_at: '2026-12-21' },
+  { slug: 'reading', title: '질병 정보와 질병평은 누구나 볼 수 있어요', body: '질병 정보, 경험 통계, 공개 질병평은 로그인 없이 읽을 수 있습니다. 작성, 공감, 신고에는 로그인이 필요합니다.', published_at: '2026-12-21' },
   { slug: 'sources', title: '증상으로 찾기에서 공공 건강정보를 확인하세요', body: '증상으로 찾기는 질병관리청의 건강정보를 찾아보는 공개 색인입니다. 증상에 대한 답변이나 의료기록을 수집하지 않습니다.', published_at: '2026-12-21' },
   { slug: 'review-privacy', title: '질병평을 작성할 때 개인정보를 가려주세요', body: '경험을 공유하기 전에 이름, 연락처, 진료 문서, 다른 사람을 식별할 수 있는 내용을 지워 주세요. 공개 글에 익명 표시를 선택할 수 있습니다.', published_at: '2026-12-21' },
 ];

@@ -10,7 +10,7 @@ const states: Record<string, string> = {
   open: '접수', resolved: '처리 완료', dismissed: '조치 없음', published: '공개', hidden: '숨김', removed: '내려감',
   accepted: '수용', rejected: '반려', approved: '승인', answered: '답변 완료',
 };
-const events: Record<string, string> = { registration: '이메일 인증 가입', review: '질병별 첫 질병평', reversal: '질병평 포인트 회수', restore: '질병평 복원', proposal: '항목 제안 승인', purchase: '포인트샵 구매', adjustment: '운영 조정' };
+const events: Record<string, string> = { registration: '회원가입', review: '질병별 첫 질병평', reversal: '질병평 포인트 회수', restore: '질병평 복원', proposal: '항목 제안 승인', purchase: '포인트샵 구매', adjustment: '운영 조정' };
 const decisions: Record<string, string> = { hide: '질병평 숨김', remove: '질병평 내림', warn: '운영 경고', restrict: '활동 제한' };
 export const metadata = { title: '내 계정' };
 
@@ -59,6 +59,6 @@ export default async function AccountPage() {
     <section className="panel padded" id="inquiries"><SectionTitle title="비공개 문의" link="/support#contact" label="문의하기" />
       {account.inquiries.length ? <ul className="plain-list">{account.inquiries.map((entry) => <li key={entry.id} className="ticket"><strong>{entry.title} · {states[entry.state]}</strong><p className="body-text">{entry.body}</p>{entry.replies.map((reply) => <p className="feedback" key={reply.date}>운영 답변 · {reply.body}</p>)}</li>)}</ul> : <Empty title="문의 내역이 없어요." />}
     </section>
-    <section className="panel padded info-block"><h2>계정 삭제</h2><p>계정을 삭제하면 본인의 질병평은 공개 목록에서 사라지고, 인증 계정과 계정에 연결된 기록이 삭제돼요.</p><details><summary className="text-link">계정 삭제 확인</summary><ActionForm task="delete_account"><label className="field">확인란에 ‘계정 삭제’ 입력<input name="confirm" required autoComplete="off" /></label><button className="button danger small">계정 삭제</button></ActionForm></details></section>
+    <section className="panel padded info-block"><h2>계정 삭제</h2><p>계정을 삭제하면 본인의 질병평은 공개 목록에서 사라지고, 로그인 계정과 계정에 연결된 기록이 삭제돼요.</p><details><summary className="text-link">계정 삭제 확인</summary><ActionForm task="delete_account"><label className="field">확인란에 ‘계정 삭제’ 입력<input name="confirm" required autoComplete="off" /></label><button className="button danger small">계정 삭제</button></ActionForm></details></section>
   </div>;
 }

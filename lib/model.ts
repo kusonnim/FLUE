@@ -55,6 +55,7 @@ export function safeNext(value: string) {
   if (!value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u0020]/.test(value)) return '/account';
   try {
     const url = new URL(value, 'https://flue.invalid');
-    return url.origin === 'https://flue.invalid' && !url.pathname.startsWith('/auth/') ? `${url.pathname}${url.search}${url.hash}` : '/account';
+    if (url.origin !== 'https://flue.invalid' || url.pathname.startsWith('//') || url.pathname.startsWith('/auth/')) return '/account';
+    return `${url.pathname}${url.search}${url.hash}`;
   } catch { return '/account'; }
 }
