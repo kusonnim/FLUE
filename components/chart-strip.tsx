@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useChartMotion } from './use-chart-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-export function ChartStrip({ children }: { children: ReactNode }) {
+export function ChartStrip({ children, revision }: { children: ReactNode; revision: string }) {
   const strip = useRef<HTMLDivElement>(null);
+  useChartMotion(strip, revision);
   const [edges, setEdges] = useState({ start: true, end: false });
   const [pieInView, setPieInView] = useState(true);
   useEffect(() => {

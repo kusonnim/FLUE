@@ -29,11 +29,11 @@ export function Filters({ path, params, count, children }: {
   path: string; params: Params; count: number; children: React.ReactNode;
 }) {
   return <Dialog title="필터" trigger={<><SlidersHorizontal size={15} /> 필터{count > 0 && <b>{count}</b>}</>}>
-    <ValidatedForm className="form" action={path}>
+    <ValidatedForm className="form" action={path} clientFilter={path.startsWith('/diseases/')}>
       <HiddenParams params={params} />
       {children}
       <div className="filter-actions">
-        <Link className="text-link" href={urlWith(path, params)}>필터 초기화</Link>
+        <Link className="text-link" href={urlWith(path, params)} scroll={!path.startsWith('/diseases/')}>필터 초기화</Link>
         <button className="button primary" type="submit">적용</button>
       </div>
     </ValidatedForm>

@@ -12,6 +12,7 @@ const authUnavailable = '계정 기능을 사용하려면 서비스 데이터베
 const errors: Record<string, string> = {
   account_restricted: '이 계정은 현재 새 활동이 제한되어 있어요.', membership_required: '다시 로그인해 주세요.',
   review_rate_limit: '질병평 작성과 수정은 1분에 3회까지 가능해요. 잠시 후 다시 시도해 주세요.',
+  invalid_symptoms: '선택한 증상과 증상별 강도를 확인해 주세요.',
   daily_limit: '오늘 제출할 수 있는 횟수를 넘었어요. 내일 다시 시도해 주세요.', insufficient_points: '포인트가 부족해요.',
   duplicate_review: '같은 질병에 동일한 내용의 질병평이 이미 있어요.', duplicate_proposal: '같은 이름의 제안이나 항목이 이미 있어요.',
   nickname_entitlement_required: '추가 닉네임 변경에는 변경권이 필요해요.', review_unavailable: '이 질병평에 해당 작업을 할 수 없어요.',
@@ -107,13 +108,25 @@ export async function reviewAction(_: FormState, form: FormData): Promise<FormSt
   const days = duration === 'days' ? integer(form, 'days') : null;
   if (duration === 'days' && (!days || days > 3650)) return { error: '회복까지 걸린 일수를 1~3,650일로 입력해 주세요.' };
   if (!year && field(form, 'season')) return { error: '계절을 선택하려면 경험 연도도 입력해 주세요.' };
+  const symptoms = form.getAll('symptoms');
+  if (symptoms.length > 10 || new Set(symptoms).size !== symptoms.length ||
+      symptoms.some(slug => typeof slug !== 'string' || !slug)) return { error: errors.invalid_symptoms };
+  const ratings = new Map<string, number>();
+  for (const [key, value] of form) {
+    if (!key.startsWith('severity:')) continue;
+    const symptom = key.slice('severity:'.length);
+    if (!symptoms.includes(symptom) || ratings.has(symptom) || typeof value !== 'string' || !/^[1-5]$/.test(value)) {
+      return { error: errors.invalid_symptoms };
+    }
+    ratings.set(symptom, Number(value));
+  }
   const blocked = await checkSubmission();
   if (blocked) return blocked;
   const { error } = await client.rpc('save_review', { p_id: id, p_slug: slug, p_edit: edit, p_values: {
     ...values, body: text, cause_slug: field(form, 'cause') || null, basis: field(form, 'basis'), year,
     season: field(form, 'season') || null, duration, days, age_band: field(form, 'age_band') || null,
     anonymous: field(form, 'display') !== 'nickname', attest: true,
-    symptoms: form.getAll('symptoms').filter((value) => typeof value === 'string').slice(0, 10),
+    symptoms, symptom_severities: Object.fromEntries(ratings),
     symptom_answered: checked(form, 'symptom_answered') || form.has('symptoms'),
   } });
   if (error) return actionError(error);

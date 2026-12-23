@@ -1,5 +1,7 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+
 import { useId, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -36,7 +38,8 @@ function problem(control: Control, form: HTMLFormElement) {
   if (!validity.valid) return '입력한 값을 확인해 주세요.';
 }
 
-export function ValidatedForm({ children, onSubmit, ...props }: ComponentProps<'form'>) {
+export function ValidatedForm({ children, onSubmit, clientFilter, ...props }: ComponentProps<'form'> & { clientFilter?: boolean }) {
+  const router = useRouter();
   const prefix = useId();
   const [issues, setIssues] = useState<Issue[]>([]);
 
@@ -75,6 +78,16 @@ export function ValidatedForm({ children, onSubmit, ...props }: ComponentProps<'
           if (disclosure) disclosure.open = true;
           first.focus();
           return;
+        }
+        if (clientFilter && typeof props.action === 'string') {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const params = new URLSearchParams();
+          for (const [name, value] of new FormData(form)) {
+            if (typeof value === 'string' && value) params.set(name, value);
+          }
+          form.closest('dialog')?.close();
+          router.push(params.size ? `${props.action}?${params}` : props.action, { scroll: false });
         }
         onSubmit?.(event);
       }}>

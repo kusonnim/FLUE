@@ -5,18 +5,31 @@ import { Star } from 'lucide-react';
 import { Stars } from './stars';
 import { reviewAction } from '@/app/actions';
 import { ActionForm } from '@/components/action-form';
-import { bases, durations, metrics, seasons, type Condition, type Metric } from '@/lib/model';
+import { bases, durations, metrics, seasons, symptomLabel, type Condition, type Metric } from '@/lib/model';
+
+const intensity = ['매우 약함', '약함', '보통', '심함', '매우 심함'];
 
 export type EditableReview = Record<Metric, number | null> & {
   id: string; condition_slug: string; cause_slug: string | null; body: string; basis: keyof typeof bases;
   year: number | null; season: keyof typeof seasons | null; duration: keyof typeof durations; days: number | null;
-  anonymous: boolean; symptom_answered: boolean; symptoms: string[]; age_band: string | null;
+  anonymous: boolean; symptom_answered: boolean; symptoms: string[]; symptom_severities?: Record<string, number>; age_band: string | null;
 };
 
 export function ReviewForm({ id, item, symptoms, review }: { id: string; item: Condition; symptoms: { slug: string; name: string }[]; review?: EditableReview }) {
   const [rating, setRating] = useState(review?.overall ?? 0);
   const [hover, setHover] = useState(0);
   const [duration, setDuration] = useState(review?.duration ?? 'unknown');
+  const [ratings, setRatings] = useState<Record<string, number | null>>(() =>
+    Object.fromEntries((review?.symptoms ?? []).map(slug => [slug, review?.symptom_severities?.[slug] ?? null])));
+  const selected = symptoms.filter(({ slug }) => Object.hasOwn(ratings, slug));
+  function selectSymptom(slug: string, checked: boolean) {
+    setRatings(previous => {
+      const next = { ...previous };
+      if (checked) next[slug] = null;
+      else delete next[slug];
+      return next;
+    });
+  }
   const [preview, setPreview] = useState<{ body: string; rating: number; scores: string; author: string } | null>(null);
   function showPreview(form: HTMLFormElement | null) {
     if (!form) return;
@@ -91,11 +104,30 @@ export function ReviewForm({ id, item, symptoms, review }: { id: string; item: C
       <div className="symptom-options" role="group" aria-labelledby="symptom-title">
         {symptoms.map(({ slug, name }) => (
           <label className="option" key={slug}>
-            <input type="checkbox" name="symptoms" value={slug} defaultChecked={review?.symptoms.includes(slug)} />
+            <input type="checkbox" name="symptoms" value={slug} checked={Object.hasOwn(ratings, slug)}
+              onChange={event => selectSymptom(slug, event.target.checked)} />
             <span>{name}</span>
           </label>
         ))}
       </div>
+      {selected.length > 0 && <div className="intensity">
+        <h3>증상별 강도 <span className="meta">(선택)</span></h3>
+        <p className="meta">{intensity.map((label, i) => `${i + 1} ${label}`).join(' · ')}</p>
+        {selected.map(({ slug, name }) => (
+          <div className="intensity-row" key={slug}>
+            <strong id={`symptom-${slug}`}>{name}</strong>
+            <div className="rating-options" role="radiogroup" aria-labelledby={`symptom-${slug}`}>
+              {intensity.map((label, i) => <label className="option" key={label}>
+                <input type="radio" name={`severity:${slug}`} value={i + 1} checked={ratings[slug] === i + 1}
+                  onChange={() => setRatings(previous => ({ ...previous, [slug]: i + 1 }))} />
+                <span>{i + 1}<span className="sr-only">점 {label}</span></span>
+              </label>)}
+            </div>
+            <button type="button" aria-label={`${name} 강도 지우기`} disabled={ratings[slug] == null}
+              onClick={() => setRatings(previous => ({ ...previous, [slug]: null }))}>지우기</button>
+          </div>
+        ))}
+      </div>}
       <label className="check">
         <input type="checkbox" name="symptom_answered" defaultChecked={review?.symptom_answered} />
         <span>증상 항목에 답했어요. 목록에 해당하는 증상이 없었다면 이 항목만 선택해 주세요.</span>
@@ -125,7 +157,11 @@ export function ReviewForm({ id, item, symptoms, review }: { id: string; item: C
       {preview && <div className="review-preview info-block" aria-live="polite">
         <h3>공개 미리보기 · {preview.author}</h3>
         {preview.rating > 0 ? <Stars value={preview.rating} /> : <p>만족도 미선택</p>}
-        <details><summary>경험 정보</summary><p className="meta">{preview.scores}</p></details>
+        <details><summary>경험 정보</summary>
+          {selected.length > 0 && <p>겪은 증상 · {selected.map(({ slug, name }) =>
+            symptomLabel({ name, severity: ratings[slug] })).join(' · ')}</p>}
+          <p className="meta">{preview.scores}</p>
+        </details>
         <p className="review-body">{preview.body || '작성한 내용이 없어요.'}</p>
       </div>}
     </section>

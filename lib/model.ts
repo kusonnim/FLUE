@@ -20,10 +20,14 @@ export type Condition = {
   source_url: string | null; checked_on: string | null; overview: string | null;
   review_count: number; averages: Record<Metric, number | null>; latest: string | null;
 };
+export type SymptomRating = { name: string; severity: number | null };
+export function symptomLabel({ name, severity }: SymptomRating) {
+  return severity == null ? name : `${name} ${severity}점`;
+}
 export type Review = {
   id: string; slug: string; condition_name: string; created_at: string; body: string; author: string; cosmetic: 'profile-title' | 'quiet-badge' | 'sage-accent' | null;
   cause: string | null; cause_slug: string | null; basis: keyof typeof bases; year: number | null; season: keyof typeof seasons | null;
-  duration: keyof typeof durations; days: number | null; symptoms: string[]; symptom_answered: boolean;
+  duration: keyof typeof durations; days: number | null; symptoms: string[]; symptom_details?: SymptomRating[]; symptom_answered: boolean;
   scores: Record<Metric, number | null>; helpful: number; mine: boolean; reacted: boolean; anonymous: boolean;
 };
 export type Statistics = {
@@ -31,7 +35,7 @@ export type Statistics = {
   basis_counts?: Partial<Record<keyof typeof bases, number>>;
   metrics: Record<Metric, { count: number; average: number | null; bins: number[] }>;
   duration: { count: number; average: number | null };
-  symptoms: { count: number; tags: { name: string; count: number }[] };
+  symptoms: { count: number; tags: { name: string; count: number; severity_count: number; average: number | null }[] };
   seasons: { name: keyof typeof seasons; count: number }[];
 };
 export type Query = Record<string, string | string[] | undefined>;

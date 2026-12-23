@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge, ChevronRight, ExternalLink, ThumbsUp } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
-import { bases, dateLabel, durations, metrics, publicSource, reportReasons, seasons, urlWith, type Review } from '@/lib/model';
+import { bases, dateLabel, durations, metrics, publicSource, reportReasons, seasons, symptomLabel, urlWith, type Review } from '@/lib/model';
 import { ReviewMenu } from './review-menu';
 import { Stars } from './stars';
 import { currentUser } from '@/lib/supabase';
@@ -88,7 +88,7 @@ export async function ReviewCard({ review, compact = false }: { review: Review; 
           <div>
             <p>{period} · 본인 보고 {bases[review.basis]} · {review.duration === 'days' ? `회복까지 ${review.days}일` : durations[review.duration]}</p>
             {review.cause && <Link className="text-link" href={`/causes/${review.cause_slug}`}>{review.cause}</Link>}
-            {review.symptoms.length > 0 && <p>겪은 증상 · {review.symptoms.join(', ')}</p>}
+            {review.symptoms.length > 0 && <p>겪은 증상 · {(review.symptom_details?.map(symptomLabel) ?? review.symptoms).join(' · ')}</p>}
             <p>{metrics.slice(1).map(({ key, label }) => `${label} ${review.scores[key] ?? '해당 없음'}`).join(' · ')}</p>
           </div>
         </details>}

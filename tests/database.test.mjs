@@ -177,4 +177,51 @@ test('catalog, role isolation, review lifecycle, staff queues, and ledger', asyn
     await member(alice, 'select public.delete_account() as value');
     await assert.rejects(snapshot(alice), /membership_required/);
   });
+
+  await t.test('optional symptom severity is validated, scoped to visible reviews and independent of frequency', async () => {
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    const users = [randomUUID(), randomUUID(), randomUUID()];
+    for (const u of users) await database.query('insert into auth.users values ($1,now())', [u]);
+    const write = (i, data, edit = false) => member(users[i], "select public.save_review($1,'common-cold',$2,$3) as value",
+      [ids[i], { ...seed, cause_slug: null, ...data }, edit]);
+    const read = (basis = '', offset = 0) => guest("select public.review_feed('common-cold',$1,null,'','','',$2,12) as value", [basis, offset]);
+    const own = () => member(users[1], 'select public.own_review($1) as value', [ids[1]]);
+    const fever = async (basis, offset) => (await read(basis, offset)).stats.symptoms.tags.find(t => t.name === '발열');
+    assert.deepEqual((await read()).stats.symptoms.tags, []);
+    await write(0, {}); // Existing client without the severity map
+    assert.deepEqual(await fever(), { name: '발열', count: 1, severity_count: 0, average: null });
+    assert.deepEqual((await read()).reviews[0].symptom_details, [{ name: '발열', severity: null }]);
+    for (const invalid of [
+      { symptoms: ['missing'] }, { symptoms: ['fever', 'fever'] }, { symptoms: [null] }, { symptoms: 'fever' },
+      { symptoms: [], symptom_severities: { fever: 3 } }, { symptom_severities: { cough: 1 } },
+      { symptom_severities: [] }, { symptom_severities: null }, { symptom_answered: false },
+      ...[0, 6, -1, 1.5, '4', true, null, {}, [3]].map(fever => ({ symptom_severities: { fever } })),
+    ]) await assert.rejects(write(1, invalid), /invalid_symptoms/);
+    assert.equal(await own(), null);
+    const entry = { symptoms: ['fever', 'cough', 'headache'], symptom_severities: { fever: 5, cough: 2 }, basis: 'guess' };
+    await write(1, entry);
+    await write(1, entry);
+    assert.equal((await snapshot(users[1])).balance, 60);
+    assert.deepEqual((await own()).symptom_severities, entry.symptom_severities);
+    await assert.rejects(write(1, { ...entry, symptom_severities: { fever: 1, cough: 7 } }, true), /invalid_symptoms/);
+    assert.deepEqual((await own()).symptom_severities, entry.symptom_severities);
+    await assert.rejects(guest('select severity from flue.review_symptoms'), /permission denied/);
+    await assert.rejects(database.query('update flue.review_symptoms set severity=0 where review_id=$1', [ids[1]]), /check constraint/);
+    await write(2, { symptom_severities: { fever: 2 } });
+    assert.deepEqual(await fever('', 12), { name: '발열', count: 3, severity_count: 2, average: 3.5 });
+    assert.equal((await fever('lab')).average, 2);
+    assert.equal((await fever('guess')).average, 5);
+    assert.equal((await read()).stats.metrics.pain.average, 4);
+    await moderate(staff, 'review', { id: ids[2], action: 'hide', reason: '테스트 가림 처리' });
+    assert.deepEqual(await fever(), { name: '발열', count: 2, severity_count: 1, average: 5 });
+    await write(1, { symptoms: ['fever', 'headache'] }, true);
+    assert.deepEqual((await own()).symptom_severities, { fever: 5 });
+    await write(1, { symptoms: ['fever', 'headache'], symptom_severities: { headache: 1 } }, true);
+    assert.deepEqual((await own()).symptom_severities, { headache: 1 });
+    assert.equal((await fever()).average, null);
+    await member(users[1], 'select public.delete_review($1)', [ids[1]]);
+    assert.equal((await database.query('select * from flue.review_symptoms where review_id=$1', [ids[1]])).rows.length, 0);
+    assert.equal((await snapshot(users[1])).balance, 30);
+    assert.equal((await read()).stats.included, 1);
+  });
 });
