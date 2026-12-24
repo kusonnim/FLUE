@@ -422,6 +422,7 @@ dialog::backdrop { background: rgb(24 37 35 / 32%); }
 .intensity-track { background: #e0e8e8; height: 8px; }
 .intensity-track > span { display: block; height: 100%; background: #229b8b; transform-origin: left; }
 .intensity-stats b, .frequency { text-align: right; }
+.intensity-stats li:not([data-motion]) .frequency { grid-column: 2 / -1; }
 .intensity-stats li > span:first-child { color: var(--ink); }
 .frequency, .intensity-note { font-size: 12px; }
 .intensity-note { margin-top: 8px; }
@@ -470,7 +471,9 @@ dialog::backdrop { background: rgb(24 37 35 / 32%); }
 .optional-info section { padding-bottom: 16px; }
 .optional-info summary { font-weight: 600; }
 .optional-info .meta { margin-left: 6px; }
-.optional-info h2 { font-size: 15px; }
+.review-symptoms { border-top: var(--rule); padding-top: 14px; }
+.review-symptoms .symptom-options { margin: 0; }
+.review-symptoms .field-error { flex-basis: 100%; }
 .rating-row, .display-choice, .writer-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
 .rating-row { padding-block: 7px; justify-content: start; }
 .rating-row > div:first-child { flex-basis: 34%; }
@@ -488,17 +491,13 @@ dialog::backdrop { background: rgb(24 37 35 / 32%); }
 :is(.rating-options,.symptom-options) input:checked + span, .symptom-options button[aria-pressed=true] {
   background: var(--tint); border-color: var(--accent); color: var(--hover); font-weight: 700;
 }
-.intensity { border-top: var(--rule); padding-top: 12px; }
-.intensity .meta { margin: 3px 0 6px; }
-.intensity-row { display: grid; grid-template-columns: 7em auto auto; justify-content: start; align-items: center; gap: 4px 14px; padding-block: 4px; }
-.intensity-row button { color: var(--accent); font-size: 13px; min-height: 40px; }
-.intensity-row button:disabled { color: var(--muted); }
+.writer section.intensity { gap: 6px; }
+.intensity-row { display: grid; grid-template-columns: 7em auto; justify-content: start; align-items: center; gap: 4px 14px; }
+.intensity-row .field-error { grid-column: 2; }
 @media (max-width: 460px) {
-  .intensity-row { grid-template-columns: 1fr auto; gap: 0 8px; }
-  .intensity-row strong { grid-column: 1 / -1; }
+  .intensity-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
   .intensity-row .rating-options { gap: 5px; }
   .intensity-row .rating-options .option > span { min-width: 40px; }
-  .intensity-row button { min-width: 44px; }
 }
 .star-picker { gap: 0; }
 .star-picker .option > span { width: 44px; height: 44px; padding: 0; border-color: transparent; }

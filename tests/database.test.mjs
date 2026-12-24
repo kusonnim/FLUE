@@ -10,7 +10,7 @@ const bob = '10000000-0000-4000-8000-000000000002';
 const staff = '10000000-0000-4000-8000-000000000003';
 const unverified = '10000000-0000-4000-8000-000000000004';
 const reviewId = '20000000-0000-4000-8000-000000000001';
-const seed = { attest: true, body: '가상 테스트 자료입니다. 집계와 포인트 회수를 확인하는 문장입니다.', basis: 'lab', cause_slug: 'influenza-virus', year: 2025, season: 'winter', duration: 'days', days: 3, overall: 2, pain: 4, disruption: 3, recovery: null, repeat: 1, anonymous: true, symptom_answered: true, symptoms: ['fever'] };
+const seed = { attest: true, body: '가상 테스트 자료입니다. 집계와 포인트 회수를 확인하는 문장입니다.', basis: 'lab', cause_slug: 'influenza-virus', year: 2025, season: 'winter', duration: 'days', days: 3, overall: 2, pain: 4, disruption: 3, recovery: null, repeat: 1, anonymous: true, symptoms: ['fever'], symptom_severities: { fever: 4 } };
 
 test('catalog, role isolation, review lifecycle, staff queues, and ledger', async (t) => {
   const database = await PGlite.create();
@@ -21,7 +21,14 @@ test('catalog, role isolation, review lifecycle, staff queues, and ledger', asyn
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
     $$;
     insert into auth.users values ('${alice}',now()),('${bob}',now()),('${staff}',now()),('${unverified}',null);`);
+  const legacyUser = randomUUID(), legacyReview = randomUUID();
   for (const name of (await readdir(migrations)).filter((filename) => filename.endsWith('.sql')).sort()) {
+    if (name.endsWith('_require_review_symptoms.sql')) {
+      // Seed a genuine unscored review through the previous RPC.
+      await database.query('insert into auth.users values ($1,now())', [legacyUser]);
+      await query('authenticated', legacyUser, "select public.save_review($1,'common-cold',$2,false) as value",
+        [legacyReview, { ...seed, symptom_answered: true, cause_slug: null, symptom_severities: {} }]);
+    }
     await database.exec(await readFile(new URL(name, migrations), 'utf8'));
   }
   await database.query("insert into flue.staff values($1,'admin')", [staff]);
@@ -178,27 +185,66 @@ test('catalog, role isolation, review lifecycle, staff queues, and ledger', asyn
     await assert.rejects(snapshot(alice), /membership_required/);
   });
 
-  await t.test('optional symptom severity is validated, scoped to visible reviews and independent of frequency', async () => {
-    const ids = [randomUUID(), randomUUID(), randomUUID()];
-    const users = [randomUUID(), randomUUID(), randomUUID()];
-    for (const u of users) await database.query('insert into auth.users values ($1,now())', [u]);
+  await t.test('direct RPC enforces complete symptom answers on creation, retries and edits', async () => {
+    const user = randomUUID(), id = randomUUID();
+    await database.query('insert into auth.users values ($1,now())', [user]);
+    const write = (values, edit = false) => save(user, { ...seed, ...values }, id, edit);
+    const read = () => member(user, 'select public.own_review($1) as value', [id]);
+    const five = ['fever', 'headache', 'cough', 'nausea', 'other'];
+    const four = { fever: 1, headache: 2, cough: 3, nausea: 4 };
+    const partial = { symptoms: five, symptom_severities: four };
+    for (const bad of [
+      { symptoms: undefined, symptom_severities: undefined, symptom_answered: true },
+      { symptoms: [], symptom_severities: {}, symptom_answered: true },
+      { symptom_severities: undefined }, { symptom_severities: {} }, partial,
+      { symptoms: ['other'], symptom_severities: {} },
+      { symptoms: ['fake'], symptom_severities: { fake: 3 } },
+      { symptoms: ['fever','fever'] }, { symptoms: ['fever'], symptom_severities: { fever: 2, cough: 5 } },
+      { symptoms: ['fever','asymptomatic'] }, { symptoms: ['asymptomatic','asymptomatic'], symptom_severities: {} },
+      { symptoms: ['asymptomatic'], symptom_severities: { asymptomatic: 1 } },
+      { symptoms: ['asymptomatic'], symptom_severities: {}, asymptomatic: false },
+      { asymptomatic: true },
+    ]) await assert.rejects(write(bad), /invalid_symptoms/);
+    assert.equal(await read(), null);
+    assert.equal((await snapshot(user)).balance, 30);
+    const complete = { symptoms: five, symptom_severities: { ...four, other: 5 }, symptom_answered: false };
+    await write(complete);
+    await assert.rejects(write(partial), /invalid_symptoms/);
+    await assert.rejects(write(partial, true), /invalid_symptoms/);
+    assert.deepEqual((await read()).symptom_severities, complete.symptom_severities);
+    assert.equal((await read()).symptom_answered, true);
+    await write({ symptoms: ['asymptomatic'], symptom_severities: undefined }, true);
+    assert.deepEqual((await read()).symptoms, ['asymptomatic']);
+    assert.deepEqual((await read()).symptom_severities, {});
+    assert.equal((await read()).symptom_answered, true);
+    assert.equal((await snapshot(user)).balance, 60);
+    const second = randomUUID();
+    await save(user, { ...seed, body: seed.body + ' 무증상', symptoms: ['asymptomatic'], symptom_severities: {} }, second);
+    assert.deepEqual((await member(user, 'select public.own_review($1) as value', [second])).symptoms, ['asymptomatic']);
+    assert.equal((await snapshot(user)).balance, 60);
+  });
+
+  await t.test('historical NULLs survive migration and contribute to frequency, never severity', async () => {
+    const ids = [legacyReview, randomUUID(), randomUUID()];
+    const users = [legacyUser, randomUUID(), randomUUID()];
+    for (const u of users.slice(1)) await database.query('insert into auth.users values ($1,now())', [u]);
     const write = (i, data, edit = false) => member(users[i], "select public.save_review($1,'common-cold',$2,$3) as value",
       [ids[i], { ...seed, cause_slug: null, ...data }, edit]);
     const read = (basis = '', offset = 0) => guest("select public.review_feed('common-cold',$1,null,'','','',$2,12) as value", [basis, offset]);
     const own = () => member(users[1], 'select public.own_review($1) as value', [ids[1]]);
     const fever = async (basis, offset) => (await read(basis, offset)).stats.symptoms.tags.find(t => t.name === '발열');
-    assert.deepEqual((await read()).stats.symptoms.tags, []);
-    await write(0, {}); // Existing client without the severity map
+    assert.deepEqual((await read('guess')).stats.symptoms.tags, []);
+    await assert.rejects(write(0, { symptom_severities: {} }, true), /invalid_symptoms/);
     assert.deepEqual(await fever(), { name: '발열', count: 1, severity_count: 0, average: null });
     assert.deepEqual((await read()).reviews[0].symptom_details, [{ name: '발열', severity: null }]);
     for (const invalid of [
       { symptoms: ['missing'] }, { symptoms: ['fever', 'fever'] }, { symptoms: [null] }, { symptoms: 'fever' },
       { symptoms: [], symptom_severities: { fever: 3 } }, { symptom_severities: { cough: 1 } },
-      { symptom_severities: [] }, { symptom_severities: null }, { symptom_answered: false },
+      { symptom_severities: [] }, { symptom_severities: null },
       ...[0, 6, -1, 1.5, '4', true, null, {}, [3]].map(fever => ({ symptom_severities: { fever } })),
     ]) await assert.rejects(write(1, invalid), /invalid_symptoms/);
     assert.equal(await own(), null);
-    const entry = { symptoms: ['fever', 'cough', 'headache'], symptom_severities: { fever: 5, cough: 2 }, basis: 'guess' };
+    const entry = { symptoms: ['fever', 'cough', 'headache'], symptom_severities: { fever: 5, cough: 2, headache: 3 }, basis: 'guess' };
     await write(1, entry);
     await write(1, entry);
     assert.equal((await snapshot(users[1])).balance, 60);
@@ -214,14 +260,16 @@ test('catalog, role isolation, review lifecycle, staff queues, and ledger', asyn
     assert.equal((await read()).stats.metrics.pain.average, 4);
     await moderate(staff, 'review', { id: ids[2], action: 'hide', reason: '테스트 가림 처리' });
     assert.deepEqual(await fever(), { name: '발열', count: 2, severity_count: 1, average: 5 });
-    await write(1, { symptoms: ['fever', 'headache'] }, true);
-    assert.deepEqual((await own()).symptom_severities, { fever: 5 });
-    await write(1, { symptoms: ['fever', 'headache'], symptom_severities: { headache: 1 } }, true);
+    await assert.rejects(write(1, { symptoms: ['fever', 'headache'] }, true), /invalid_symptoms/);
+    assert.deepEqual((await own()).symptom_severities, entry.symptom_severities);
+    await write(1, { symptoms: ['headache'], symptom_severities: { headache: 1 } }, true);
     assert.deepEqual((await own()).symptom_severities, { headache: 1 });
     assert.equal((await fever()).average, null);
     await member(users[1], 'select public.delete_review($1)', [ids[1]]);
     assert.equal((await database.query('select * from flue.review_symptoms where review_id=$1', [ids[1]])).rows.length, 0);
     assert.equal((await snapshot(users[1])).balance, 30);
     assert.equal((await read()).stats.included, 1);
+    await write(0, { symptom_severities: { fever: 3 } }, true);
+    assert.equal((await fever()).average, 3);
   });
 });

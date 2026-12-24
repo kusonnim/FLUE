@@ -93,7 +93,9 @@ export function Charts({ stats }: { stats: Statistics }) {
           <h3>증상별 강도 <span className="meta">응답 {symptoms.count}개</span></h3>
           {symptoms.tags.length ? <>
             <ul className="intensity-stats">{symptoms.tags.map(({ name, count, average, severity_count }) =>
-              <li key={name} data-motion={`symptom-${name}`}>
+              name === '무증상' ? <li key={name}>
+                <span>{name}</span><span className="frequency">보고 {count}건</span>
+              </li> : <li key={name} data-motion={`symptom-${name}`}>
                 <span>{name}</span>
                 <span className="intensity-track" aria-hidden>
                   {average != null && <span data-ratio={average / 5} style={{ transform: `scaleX(${average / 5})` }} />}

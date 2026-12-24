@@ -12,6 +12,10 @@ function problem(control: Control, form: HTMLFormElement) {
   const { validity, type, name, required } = control;
   const value = type === 'password' ? control.value : control.value.trim();
   const selected = (key: string) => (form.elements.namedItem(key) as Control | null)?.value;
+  if (name === 'symptoms' && !form.querySelector('[name="symptoms"]:checked')) {
+    return '겪은 증상을 하나 이상 선택해 주세요. 증상이 없었다면 무증상을 선택해 주세요.';
+  }
+  if (name.startsWith('severity:') && validity.valueMissing) return '이 증상의 강도를 선택해 주세요.';
   if (validity.badInput || validity.stepMismatch) return '정수로 입력해 주세요.';
   if (validity.valueMissing || (required && !value)) {
     if (type === 'checkbox') return '확인란을 선택해 주세요.';
@@ -59,8 +63,8 @@ export function ValidatedForm({ children, onSubmit, clientFilter, ...props }: Co
       first ??= control;
       control.setAttribute('aria-invalid', 'true');
       control.setAttribute('aria-errormessage', id);
-      // Radios share one error at the group level. Other controls use their wrapping label.
-      const target = control.closest('[role="radiogroup"]') ?? control.closest('label') ?? form;
+      // Checkbox and radio groups each share one inline error.
+      const target = control.closest('[role="radiogroup"], .symptom-options') ?? control.closest('label') ?? form;
       errors.set(control.name, { id, message, target });
     }
     setIssues([...errors.values()]);
@@ -69,7 +73,14 @@ export function ValidatedForm({ children, onSubmit, clientFilter, ...props }: Co
 
   return (
     <form {...props} ref={(form) => { if (form) form.noValidate = true; }}
-      onChange={(event) => { if (issues.length) validate(event.currentTarget); }}
+      onChange={(event) => {
+        if (!issues.length) return;
+        const form = event.currentTarget;
+        // Symptom changes mount or remove required radio groups in this render.
+        if (event.target instanceof HTMLInputElement && event.target.name === 'symptoms') {
+          queueMicrotask(() => validate(form));
+        } else validate(form);
+      }}
       onSubmit={(event) => {
         const first = validate(event.currentTarget);
         if (first) {

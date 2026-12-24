@@ -73,7 +73,7 @@ test('signup, review lifecycle, private reports, concurrent purchases, and recov
   await page.keyboard.press('Space');
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('input[name="overall"][value="2"]')).toBeChecked();
-  await page.locator('.optional-info summary').click();
+  await expect(page.locator('.review-symptoms .field-error')).toBeVisible();
   const symptom = page.locator('input[name="symptoms"][value="fever"]');
   await symptom.focus();
   await page.keyboard.press('Space');
@@ -97,7 +97,10 @@ test('signup, review lifecycle, private reports, concurrent purchases, and recov
   await expect(feverRating.nth(3)).toBeChecked();
   await coughRating.nth(1).check();
   await page.locator('input[name="symptoms"][value="headache"]').check();
+  await page.locator('[name="severity:headache"][value="3"]').check();
+  await page.locator('.optional-info summary').click();
   await page.getByRole('combobox', { name: '확인 방식' }).selectOption('lab');
+  await page.locator('.optional-info summary').click();
   await page.locator('input[name="pain"][value="4"]').check();
   await page.locator('input[name="disruption"][value="3"]').check();
   await page.locator('input[name="recovery"][value="na"]').check();
@@ -118,7 +121,7 @@ test('signup, review lifecycle, private reports, concurrent purchases, and recov
   await experience.locator('summary').click();
   await expect(experience).toContainText('발열 4점');
   await expect(experience).toContainText('기침 2점');
-  await expect(experience).toContainText('두통');
+  await expect(experience).toContainText('두통 3점');
   await expect(experience).not.toContainText('두통 0점');
   await experience.locator('summary').click();
   await expect(review.getByRole('img', { name: '만족도 5점 만점에 2점' })).toBeVisible();
@@ -154,7 +157,7 @@ test('signup, review lifecycle, private reports, concurrent purchases, and recov
   await expect(bars.nth(1)).toHaveCSS('outline-style', 'none');
   await page.locator('.extra-stats > summary').click();
   await expect(page.locator('.extra-groups section')).toHaveCount(3);
-  await expect(page.locator('.intensity-stats li').filter({ hasText: '두통' })).toContainText('미응답');
+  await expect(page.locator('.intensity-stats li').filter({ hasText: '두통' }).locator('.sr-only')).toHaveText('3.0');
   await expect(page.locator('.intensity-stats li').filter({ hasText: '발열' }).locator('.sr-only')).toHaveText('4.0');
   await page.locator('.extra-stats > summary').click();
   if (mobile) {
@@ -214,10 +217,10 @@ test('signup, review lifecycle, private reports, concurrent purchases, and recov
   await myMenu.click();
   await review.getByRole('link', { name: '수정', exact: true }).click();
   await expect(page.locator('[name="overall"][value="2"]')).toBeChecked();
-  await page.locator('.optional-info summary').click();
+  await expect(page.locator('.optional-info')).not.toHaveAttribute('open');
   await expect(feverRating.nth(3)).toBeChecked();
   await expect(coughRating.nth(1)).toBeChecked();
-  await page.getByRole('button', { name: '기침 강도 지우기' }).click();
+  await cough.uncheck();
   await feverRating.nth(4).check();
   await page.getByRole('radio', { name: '4점' }).first().check();
   await page.getByRole('textbox', { name: '경험 이야기' }).fill(edited);
@@ -283,6 +286,92 @@ test('signup, review lifecycle, private reports, concurrent purchases, and recov
   await page.getByLabel('비밀번호', { exact: true }).fill(`${password}Rotated`);
   await page.getByRole('button', { name: '새 비밀번호 설정' }).click();
   await expect(page.getByRole('heading', { name: '내 계정' })).toBeVisible();
+  await deleteAccount(page);
+});
+
+test('mandatory symptoms and intensity work without opening optional details on create and edit', async ({ page, request }) => {
+  test.setTimeout(120000);
+  await register(page, request);
+  await page.goto('/diseases/common-cold/review/new');
+  const pick = (slug: string) => page.locator(`[name="symptoms"][value="${slug}"]`);
+  const rate = (slug: string, score: number) => page.locator(`[name="severity:${slug}"][value="${score}"]`);
+  const attest = page.locator('[name=attest]');
+  const submit = page.locator('.writer-actions button.primary');
+  const optional = page.locator('.optional-info');
+  const story = `[테스트] 필수 증상과 강도를 입력하는 질병평입니다. ${randomUUID().slice(0, 8)}`;
+  const visibleOrder = async () => {
+    await expect(optional).not.toHaveAttribute('open');
+    await expect(optional.locator('[name=symptoms], [name^="severity:"], [required]')).toHaveCount(0);
+    await expect(page.locator('[name=symptom_answered], .intensity button')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '겪은 증상 (필수)' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '증상별 강도 (필수)' })).toBeVisible();
+    const parts = ['.satisfaction', '.ratings', '.review-symptoms', '.intensity', '.story', '.optional-info', '.display-choice', '[name=attest]', '.writer-actions'];
+    const tops = [];
+    for (const selector of parts) {
+      const item = page.locator(selector);
+      await expect(item).toBeVisible();
+      tops.push((await item.boundingBox())!.y);
+    }
+    expect(tops).toEqual([...tops].sort((a,b) => a-b));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  };
+  await visibleOrder();
+  for (const key of ['overall','pain','disruption','recovery','repeat']) {
+    await page.locator(`[name="${key}"][value="3"]`).check();
+  }
+  await page.locator('[name=body]').fill(story);
+  await attest.check();
+  await submit.click();
+  await expect(page.locator('.review-symptoms .field-error')).toBeVisible();
+  await pick('other').check();
+  await submit.click();
+  await expect(rate('other', 1)).toBeFocused();
+  await expect(page.locator('.intensity .field-error')).toHaveCount(1);
+  const slugs = ['fever','cough','headache','nausea','other'];
+  for (const [i, slug] of slugs.slice(0, 4).entries()) {
+    await pick(slug).check();
+    await rate(slug, i+1).check();
+  }
+  await expect(page.locator('.intensity-row')).toHaveCount(5);
+  await expect(page.locator('.intensity :checked')).toHaveCount(4);
+  await submit.click();
+  await expect(page.locator('.field-error')).toHaveCount(1);
+  await expect(rate('other', 1)).toBeFocused();
+  await rate('other', 5).check();
+  await visibleOrder();
+  await submit.click();
+  await page.waitForURL(/\/diseases\/common-cold#review-/);
+  const review = page.getByRole('article').filter({ hasText: story });
+  await review.locator('.experience summary').click();
+  for (const text of ['발열 1점','기침 2점','두통 3점','메스꺼움 4점','기타 5점']) {
+    await expect(review.locator('.experience')).toContainText(text);
+  }
+  await review.getByRole('button', { name: '질병평 더보기' }).click();
+  await review.getByRole('link', { name: '수정', exact: true }).click();
+  await visibleOrder();
+  for (const [i, slug] of slugs.entries()) await expect(rate(slug, i+1)).toBeChecked();
+  await pick('asymptomatic').check();
+  await expect(page.locator('[name=symptoms]:checked')).toHaveCount(1);
+  await expect(page.locator('.intensity')).toHaveCount(0);
+  await pick('fever').check();
+  await expect(pick('asymptomatic')).not.toBeChecked();
+  await expect(page.locator('.intensity :checked')).toHaveCount(0);
+  await attest.check();
+  await submit.click();
+  await expect(rate('fever', 1)).toBeFocused();
+  await pick('asymptomatic').check();
+  await expect(page.locator('.writer [role="alert"]')).toHaveCount(0);
+  await expect(optional).not.toHaveAttribute('open');
+  await submit.click();
+  await expect(review).toBeVisible();
+  await review.locator('.experience summary').click();
+  await expect(review.locator('.experience')).toContainText('겪은 증상 · 무증상');
+  await expect(review.locator('.experience')).not.toContainText('무증상 0점');
+  await page.locator('.extra-stats > summary').click();
+  const row = page.locator('.intensity-stats li').filter({ hasText: '무증상' });
+  await expect(row).toContainText('보고');
+  await expect(row.locator('[data-average], .intensity-track')).toHaveCount(0);
+  await page.goto('/account');
   await deleteAccount(page);
 });
 

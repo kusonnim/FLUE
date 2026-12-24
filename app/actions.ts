@@ -109,7 +109,7 @@ export async function reviewAction(_: FormState, form: FormData): Promise<FormSt
   if (duration === 'days' && (!days || days > 3650)) return { error: '회복까지 걸린 일수를 1~3,650일로 입력해 주세요.' };
   if (!year && field(form, 'season')) return { error: '계절을 선택하려면 경험 연도도 입력해 주세요.' };
   const symptoms = form.getAll('symptoms');
-  if (symptoms.length > 10 || new Set(symptoms).size !== symptoms.length ||
+  if (!symptoms.length || symptoms.length > 11 || new Set(symptoms).size !== symptoms.length ||
       symptoms.some(slug => typeof slug !== 'string' || !slug)) return { error: errors.invalid_symptoms };
   const ratings = new Map<string, number>();
   for (const [key, value] of form) {
@@ -120,6 +120,9 @@ export async function reviewAction(_: FormState, form: FormData): Promise<FormSt
     }
     ratings.set(symptom, Number(value));
   }
+  if (symptoms.includes('asymptomatic') ? symptoms.length !== 1 || ratings.size !== 0 : ratings.size !== symptoms.length) {
+    return { error: errors.invalid_symptoms };
+  }
   const blocked = await checkSubmission();
   if (blocked) return blocked;
   const { error } = await client.rpc('save_review', { p_id: id, p_slug: slug, p_edit: edit, p_values: {
@@ -127,7 +130,6 @@ export async function reviewAction(_: FormState, form: FormData): Promise<FormSt
     season: field(form, 'season') || null, duration, days, age_band: field(form, 'age_band') || null,
     anonymous: field(form, 'display') !== 'nickname', attest: true,
     symptoms, symptom_severities: Object.fromEntries(ratings),
-    symptom_answered: checked(form, 'symptom_answered') || form.has('symptoms'),
   } });
   if (error) return actionError(error);
   revalidatePath('/', 'layout');

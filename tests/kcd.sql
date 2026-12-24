@@ -13,7 +13,7 @@ declare
   candidate uuid := gen_random_uuid();
   new_review uuid := gen_random_uuid();
   expanded_review uuid := gen_random_uuid();
-  fixture jsonb := '{"attest":true,"body":"가상 테스트 자료입니다. 분류와 질병평 연결 확인용입니다.","basis":"unknown","duration":"na","overall":2,"pain":3,"disruption":1,"repeat":4,"anonymous":true,"symptom_answered":false}';
+  fixture jsonb := '{"attest":true,"body":"가상 테스트 자료입니다. 분류와 질병평 연결 확인용입니다.","basis":"unknown","duration":"na","overall":2,"pain":3,"disruption":1,"repeat":4,"anonymous":true,"symptoms":["asymptomatic"]}';
 begin
   assert (select count(*) from flue.kcd_nodes where release=(select id from flue.kcd_releases where active))
     = (case when hira_only then 45121 else 46108 end);
